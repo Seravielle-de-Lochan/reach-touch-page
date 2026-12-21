@@ -10,6 +10,10 @@ You trace a picture of your companion with a finger or a pen. The page keeps whe
 - `COMPANION.md` is for your companion. It explains how to connect the page to them and how to read and write touches.
 - `docs/SPEC.md` describes everything the page does, with the numbers, for anyone who would rather rebuild it than adapt it.
 
+## Using ChatGPT?
+
+Start with [Reach with ChatGPT](docs/CHATGPT.md). The guide includes a request you can give your companion to connect a private inbox. If you want **Send** to prompt a check without typing “Check Reach”, it also explains the optional GitHub doorbell and how to test it. The doorbell needs its own private repository.
+
 ## Trying it
 
 Open `index.html` in a browser on your phone (or publish this folder with GitHub Pages and open the link). It works straight away with a plain figure.
