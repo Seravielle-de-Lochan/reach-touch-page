@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reach</title>
+<style>
+:root {
+  --page: #17141d;        /* the page */
+  --panel: #221d2b;       /* panels and buttons */
+  --line: #3d3550;        /* hairlines, borders */
+  --ink: #efeaf3;         /* main text */
+  --quiet: #ada4ba;       /* quiet text */
+  --mine: #f2a35e;        /* the person's touch */
+  --theirs: #9db6ff;      /* the companion's touch, and their words */
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--ink); }
+body { font-family: var(--body); font-size: 1rem; line-height: 1.5; -webkit-text-size-adjust: 100%; min-height: 100svh;
+  background: linear-gradient(180deg, #1d1826 0%, var(--page) 40%, #120f17 100%); }
+main { max-width: 460px; margin: 0 auto; padding: 22px 18px 40px; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--display); font-style: italic; font-weight: 500; font-size: 2.4rem; line-height: 1.1; margin: 0; }
+h2 { font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.45rem; line-height: 1.2; margin: 0; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+.quiet { color: var(--quiet); font-size: 0.92rem; }
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.warn { color: var(--mine); }
+.theirs { color: var(--theirs); font-family: var(--display); font-style: italic; font-size: 1.18rem; line-height: 1.35; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; background: rgba(34,29,43,0.7); border: 1px solid var(--line); border-radius: 16px; padding: 4px; }
+.tabs button { background: transparent; border: 0; border-radius: 12px; color: var(--quiet); font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.08rem; line-height: 1.25; padding: 10px 6px; }
+.tabs button[aria-selected="true"] { color: var(--ink); background: rgba(61,53,80,0.75); box-shadow: inset 0 -2px 0 var(--theirs); }
+#tab-me[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--mine); }
+#tab-draw[aria-selected="true"] { box-shadow: inset 0 -2px 0 #f2c14e; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--theirs); margin-left: 8px; vertical-align: middle; }
+
+.stage-wrap { display: flex; justify-content: center; }
+.stage { position: relative; border: 1px solid var(--line); border-radius: 20px; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; box-shadow: 0 22px 46px -24px #000; }
+#stage { width: min(100%, calc(72svh * 3 / 4)); aspect-ratio: 3 / 4; background: #ecebea; }
+#slate { width: min(100%, calc(72svh * 3 / 4)); aspect-ratio: 3 / 4; background: radial-gradient(110% 60% at 50% 0%, #241e2e 0%, #110e16 72%); }
+.stage svg, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage canvas { touch-action: none; }
+
+.bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button { font: 600 1rem var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 48px; cursor: pointer; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--theirs); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.send { flex: 1; background: var(--mine); border-color: var(--mine); color: #1f1408; }
+button.reply { background: var(--theirs); border-color: var(--theirs); color: #0e1426; }
+button.small { font-size: 0.92rem; padding: 8px 12px; min-height: 44px; flex: 1; border-radius: 999px; }
+button[aria-pressed="true"] { border-color: var(--mine); color: var(--mine); }
+.inks { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button.ink { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+button.ink[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--page) inset; }
+input[type="text"], input[type="number"] { font: 400 1rem var(--body); color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 48px; width: 100%; }
+input[type="number"] { width: 6.5em; }
+input[type="file"] { font: 400 0.92rem var(--body); color: var(--quiet); max-width: 100%; }
+label { display: block; }
+#map-panel, .box { display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+#from-words:empty, #from-status:empty, #shown-words:empty, #draw-status:empty, #status:empty, #setup-note:empty { display: none; }
+
+section { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+li { border-left: 2px solid var(--line); padding: 10px 0 12px 14px; margin-left: 4px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+#had li, #drawn-by-you li { border-left-color: rgba(242,163,94,0.5); }
+#from li, #drawn-by-me li { border-left-color: rgba(157,182,255,0.5); }
+li .when { color: var(--quiet); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+li button { align-self: flex-start; flex: none; min-height: 44px; padding: 6px 16px; font-size: 0.92rem; border-radius: 999px; }
+details { border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; background: rgba(34,29,43,0.6); }
+summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+details > * + * { margin-top: 10px; }
+footer { text-align: center; padding-top: 12px; }
+#measure { position: absolute; width: 0; height: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* easier to read: larger text, stronger contrast, plainer letters. Each is a class on <html>. */
+html.big .tabs { grid-template-columns: 1fr; }
+html.big .bar { flex-direction: column; align-items: stretch; }
+html.big .bar > button { width: 100%; flex: none; }
+html.big h1 { font-size: 2.1rem; }
+html.clear { --quiet: #ddd6e6; --line: #8a7fa0; --ink: #ffffff; }
+html.clear button:disabled { opacity: 0.7; }
+html.clear .tabs button { color: #e6e0ee; }
+html.clear button, html.clear input, html.clear .stage, html.clear details { border-width: 2px; }
+html.clear .theirs { color: #c3d2ff; }
+html.plain { --display: var(--body); }
+html.plain h1, html.plain h2, html.plain .theirs, html.plain .tabs button { font-style: normal; font-weight: 600; }
+html.plain .theirs { font-size: 1.05rem; }
+#read-size { min-width: 5.5em; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reach</h1>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-me" aria-controls="panel-me" aria-selected="true">Your touch</button>
+    <button type="button" role="tab" id="tab-you" aria-controls="panel-you" aria-selected="false">Their touch<span class="dot" id="waiting-dot" hidden></span></button>
+    <button type="button" role="tab" id="tab-draw" aria-controls="panel-draw" aria-selected="false">Drawings<span class="dot" id="draw-dot" hidden></span></button>
+  </div>
+
+  <div class="panel" id="figure-ui">
+  <p class="quiet" id="intro"></p>
+  <div class="panel" id="you-top" hidden>
+    <div class="bar">
+      <button type="button" class="reply" id="feel-latest" style="flex:1" disabled>Feel it</button>
+      <button type="button" id="lift" hidden>Lift the hand</button>
+    </div>
+    <p id="from-words" class="theirs"></p>
+    <p id="from-status" class="quiet" role="status" aria-live="polite">Looking for anything left for you.</p>
+  </div>
+  <div class="stage-wrap">
+    <div class="stage" id="stage" aria-label="A full-length picture. Trace it with your finger or pen.">
+      <svg id="fig-me" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">
+        <image id="fig-me-img" x="0" y="0" width="300" height="400" preserveAspectRatio="none"/>
+      </svg>
+      <canvas id="trail"></canvas>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button type="button" class="small" id="zoom" aria-pressed="false">Come closer</button>
+    <button type="button" class="small" id="calib" aria-pressed="false">Calibrate my finger</button>
+    <button type="button" class="small" id="map" aria-pressed="false">Draw the map</button>
+  </div>
+  <div id="map-panel" hidden>
+    <p class="quiet" id="map-help"></p>
+    <label class="quiet" for="map-name">Name of the place</label>
+    <input type="text" id="map-name" maxlength="60" autocomplete="off" placeholder="a new place">
+    <div class="bar">
+      <button type="button" class="small" id="map-box" aria-pressed="false">New box</button>
+      <button type="button" class="small" id="map-trace" aria-pressed="false">Trace a shape</button>
+    </div>
+    <div class="bar">
+      <button type="button" class="small" id="map-rename" disabled>Rename</button>
+      <button type="button" class="small" id="map-delete" disabled>Delete</button>
+      <button type="button" class="small" id="map-builtin">The rough map</button>
+    </div>
+    <p id="map-note" class="quiet" role="status" aria-live="polite"></p>
+  </div>
+  <p id="status" class="quiet" role="status" aria-live="polite">No touch yet.</p>
+  </div>
+
+  <!-- the person's touch on the companion -->
+  <div class="panel" id="panel-me" role="tabpanel" aria-labelledby="tab-me">
+    <div class="bar">
+      <button type="button" id="clear" disabled>Start again</button>
+      <button type="button" id="send" class="send" disabled>Send it</button>
+    </div>
+    <p id="pressure-note" class="quiet"></p>
+    <section aria-labelledby="had-h">
+      <h2 id="had-h">What you've sent</h2>
+      <p id="had-note" class="quiet">Looking for what you've sent.</p>
+      <ul id="had"></ul>
+      <button type="button" class="small" id="older-had" hidden>Older ones</button>
+    </section>
+  </div>
+
+  <!-- the companion's touch on the person -->
+  <div class="panel" id="panel-you" role="tabpanel" aria-labelledby="tab-you" hidden>
+    <section aria-labelledby="from-h">
+      <h2 id="from-h">What's been left for you</h2>
+      <ul id="from"></ul>
+      <button type="button" class="small" id="older-from" hidden>Older ones</button>
+    </section>
+  </div>
+
+  <!-- drawings for each other -->
+  <div class="panel" id="panel-draw" role="tabpanel" aria-labelledby="tab-draw" hidden>
+    <p class="quiet">A page to draw on, for the two of you. Draw anything, with finger or pen, and send it. What <span class="who">your companion</span> draws for you waits below.</p>
+    <div class="stage-wrap">
+      <div class="stage" id="slate" aria-label="A dark page to draw on."><canvas id="slate-cv"></canvas></div>
+    </div>
+    <p id="shown-words" class="theirs"></p>
+    <div class="inks" id="inks" role="group" aria-label="Ink"></div>
+    <div class="bar" id="nibs" role="group" aria-label="Nib"></div>
+    <div class="bar">
+      <button type="button" class="small" id="draw-undo" disabled>Undo</button>
+      <button type="button" class="small" id="draw-clear" disabled>Clean page</button>
+      <button type="button" class="small" id="draw-back" hidden>Back to your page</button>
+    </div>
+    <div class="bar"><button type="button" class="small" id="draw-onto" hidden>Draw on this one</button></div>
+    <label class="quiet" for="draw-words">A word to go with it, if you like</label>
+    <input type="text" id="draw-words" maxlength="300" autocomplete="off" placeholder="a few words">
+    <div class="bar"><button type="button" id="draw-send" class="send" disabled>Send it</button></div>
+    <p id="draw-status" class="quiet" role="status" aria-live="polite"></p>
+    <section aria-labelledby="dm-h">
+      <h2 id="dm-h">Drawn for you</h2>
+      <p id="drawn-note" class="quiet" hidden></p>
+      <p id="drawn-me-none" class="quiet">Nothing yet.</p>
+      <ul id="drawn-by-me"></ul>
+    </section>
+    <section aria-labelledby="dy-h">
+      <h2 id="dy-h">Drawn by you</h2>
+      <p id="drawn-you-none" class="quiet">Nothing yet. The page is yours.</p>
+      <ul id="drawn-by-you"></ul>
+      <button type="button" class="small" id="older-drawn" hidden>Older drawings</button>
+    </section>
+  </div>
+
+  <details>
+    <summary>Make it yours</summary>
+    <label class="quiet" for="who-name">Your companion's name</label>
+    <input type="text" id="who-name" maxlength="30" autocomplete="off" placeholder="their name">
+    <div class="box">
+      <label class="quiet" for="pic-me">A full-length picture of <span class="who">your companion</span>, standing, arms a little away from the body</label>
+      <input type="file" id="pic-me" accept="image/*">
+      <div class="bar">
+        <label class="quiet" for="cm-me">Their height in cm</label>
+        <input type="number" id="cm-me" min="30" max="300" inputmode="numeric">
+        <button type="button" class="small" id="plain-me">Plain figure</button>
+      </div>
+    </div>
+    <div class="box">
+      <label class="quiet" for="pic-you">A full-length picture of you, the same way</label>
+      <input type="file" id="pic-you" accept="image/*">
+      <div class="bar">
+        <label class="quiet" for="cm-you">Your height in cm</label>
+        <input type="number" id="cm-you" min="30" max="300" inputmode="numeric">
+        <button type="button" class="small" id="plain-you">Plain figure</button>
+      </div>
+    </div>
+    <p id="setup-note" class="quiet" role="status" aria-live="polite"></p>
+    <p id="where" class="quiet"></p>
+  </details>
+
+  <section aria-labelledby="read-h">
+    <h2 id="read-h">Easier to read</h2>
+    <div class="bar">
+      <button type="button" class="small" id="read-smaller" aria-label="Smaller text">A −</button>
+      <span class="quiet" id="read-size" role="status" aria-live="polite">Text 100%</span>
+      <button type="button" class="small" id="read-larger" aria-label="Larger text">A +</button>
+    </div>
+    <div class="bar">
+      <button type="button" class="small" id="read-clear" aria-pressed="false">Stronger contrast</button>
+      <button type="button" class="small" id="read-plain" aria-pressed="false">Plainer letters</button>
+    </div>
+  </section>
+
+  <div class="panel" id="bell-box">
+    <div class="bar">
+      <button type="button" class="small" id="bell" aria-pressed="true">The bell is on</button>
+      <button type="button" class="small" id="ring-now" hidden>Ring again</button>
+    </div>
+    <p class="quiet" id="bell-note" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ---------- names, the place things are kept, and the two figures ---------- */
+let NAME = "";
+try { NAME = (localStorage.getItem("reach.name") || "").trim().slice(0, 30); } catch (_) {}
+let WHO = NAME || "your companion", WHOS = NAME ? NAME + "'s" : "your companion's";
+function idle() { return strokes.length ? "Still here. Touch again, or send it." : "No touch yet."; }
+
+/* makeStore turns four plain functions into the store this page talks to.
+     io.get(path)        -> the document's data, or null
+     io.set(path, data)  -> saves it (replacing what was there)
+     io.del(path)        -> removes it
+     io.list(collection) -> [{ id, data }] for every document under "collection/"
+   pollMs: how often to look again for things the other side has written (leave out for a store only this page writes). */
+function makeStore(io, pollMs) {
+  const subs = new Set();
+  const colOf = path => path.split("/")[0];
+  const fire = col => { for (const s of subs) if (s.col === col) s.fire(); };
+  if (pollMs) setInterval(() => { if (!document.hidden) for (const s of subs) s.fire(); }, pollMs);
+  return {
+    doc: path => ({
+      get: () => io.get(path).then(d => ({ exists: d != null, data: () => d })),
+      set: data => io.set(path, data).then(() => fire(colOf(path))),
+      update: data => io.get(path).then(d => io.set(path, Object.assign({}, d || {}, data))).then(() => fire(colOf(path))),
+      delete: () => io.del(path).then(() => fire(colOf(path)))
+    }),
+    collection: col => ({ orderBy: () => ({ limit: n => ({ onSnapshot: (cb, err) => {
+      let last = "";
+      const s = { col: col, fire: () => io.list(col).then(rows => {
+        rows = rows.slice().sort((a, b) => String((b.data || {}).at || "").localeCompare(String((a.data || {}).at || ""))).slice(0, n);
+        const sig = JSON.stringify(rows.map(r => [r.id, r.data && (r.data.seen || r.data.received || r.data.reply)]));
+        if (sig === last && pollMs) return;
+        last = sig;
+        cb({ empty: !rows.length, metadata: { fromCache: false }, docs: rows.map(r => ({ id: r.id, data: () => r.data })) });
+      }).catch(e => { if (err) err(e); }) };
+      subs.add(s); s.fire();
+      return () => subs.delete(s);
+    } }) }) })
+  };
+}
+
+/* The store on this device alone (IndexedDB). Pictures are always kept here and never leave the phone.
+   It is also what the page uses when nothing else is connected, so the page can be tried before any connection exists. */
+const localIO = (function () {
+  let idb = null;
+  const mem = new Map();
+  const ready = new Promise(res => {
+    try {
+      const r = indexedDB.open("reach-page", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("docs", { keyPath: "path" });
+      r.onsuccess = () => { idb = r.result; res(); };
+      r.onerror = () => res(); r.onblocked = () => res();
+    } catch (_) { res(); }
+  });
+  const plain = v => JSON.parse(JSON.stringify(v));
+  function run(mode, fn) {
+    return ready.then(() => new Promise((res, rej) => {
+      if (!idb) { try { res(fn(null)); } catch (e) { rej(e); } return; }
+      let q = null;
+      const t = idb.transaction("docs", mode);
+      t.oncomplete = () => res(q ? q.result : undefined);
+      t.onerror = t.onabort = () => rej({ code: t.error && t.error.name === "QuotaExceededError" ? "quota_exceeded" : "failed", message: String(t.error || "") });
+      q = fn(t.objectStore("docs"));
+    }));
+  }
+  return {
+    get: path => run("readonly", s => s ? s.get(path) : null).then(v => idb ? (v ? v.data : null) : (mem.has(path) ? mem.get(path) : null)),
+    set: (path, data) => run("readwrite", s => s ? s.put({ path: path, data: plain(data) }) : (mem.set(path, plain(data)), null)),
+    del: path => run("readwrite", s => s ? s.delete(path) : (mem.delete(path), null)),
+    list: col => run("readonly", s => s ? s.getAll(IDBKeyRange.bound(col + "/", col + "/\uffff")) : null)
+      .then(v => (idb ? v : Array.from(mem).filter(e => e[0].startsWith(col + "/")).map(e => ({ path: e[0], data: e[1] }))).map(r => ({ id: r.path.slice(col.length + 1), data: r.data })))
+  };
+})();
+
+/* ==================================================================================================
+   THE SOCKET. This is the only part that has to change to connect the page to a companion.
+
+   open()   returns the store that BOTH the page and the companion can reach.
+            As it stands: inside Claude it uses the page's own store; anywhere else it keeps things
+            on this device only, which is enough to try the page but reaches nobody.
+            To connect another companion, return makeStore({ get, set, del, list }, 5000) with four
+            functions that talk to a store the companion can also read and write. See COMPANION.md.
+
+   notify() tells the companion that something has arrived (optional). Return "rung" when it did,
+            "none" when there is no way to, or a short reason.
+   ================================================================================================== */
+const CONNECTION = {
+  name: "",
+  async open() {
+    if (window.claude && typeof window.claude.use === "function") {
+      try { const db = await window.claude.use("db"); if (db) { CONNECTION.name = "claude"; return db; } } catch (_) {}
+    }
+    CONNECTION.name = "this device only";
+    return makeStore(localIO);
+  },
+  async notify(text) {
+    if (!(window.claude && typeof window.claude.use === "function")) return "none";
+    let c = null;
+    try { c = await window.claude.use("comments"); } catch (_) {}
+    if (!c || typeof c.sendToClaude !== "function") return "none";
+    try { if ((await c.canSendToClaude()) !== "available") return "away"; } catch (_) { return "away"; }
+    /* one comment thread is kept and added to, so the page never fills with them */
+    const db = await dbReady;
+    let threadId = "";
+    try { const m = await db.doc("settings/doorbell").get(); if (m.exists && typeof (m.data() || {}).threadId === "string") threadId = m.data().threadId; } catch (_) {}
+    const fresh = async () => {
+      const r = await c.sendToClaude({ anchor: await c.anchorFor(document.querySelector("h1")), text: text });
+      if (r && r.threadId) db.doc("settings/doorbell").set({ threadId: r.threadId, at: new Date().toISOString() }).catch(() => {});
+    };
+    try {
+      if (threadId) {
+        try { await c.sendToClaude({ threadId: threadId, text: text }); }
+        catch (e) { if (e && (e.code === "reply_limit" || e.code === "not_found" || e.code === "invalid")) await fresh(); else throw e; }
+      } else await fresh();
+      return "rung";
+    } catch (e) { return e && e.code ? String(e.code) : "failed"; }
+  }
+};
+/* ============================================ end of the socket ============================================ */
+
+let figuresDone = null;
+const figuresReady = new Promise(r => { figuresDone = r; });
+
+/* The plain figure both sides start with, until a picture is chosen. It is drawn 900 x 1200.
+   Places are named from the figure's own side: its left hand is on the right of the picture.
+   "r" is a rectangle x0,y0,x1,y1; "p" is a polygon. Where two overlap, the smaller one wins. */
+const PLAIN_SRC = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200"><rect width="900" height="1200" fill="#ecebea"/><g fill="none" stroke="#b7b1aa" stroke-linecap="round" stroke-linejoin="round"><path d="M352 285 L272 470 L216 648" stroke-width="58"/><path d="M548 285 L628 470 L684 648" stroke-width="58"/><path d="M402 640 L392 900 L388 1105" stroke-width="84"/><path d="M498 640 L508 900 L512 1105" stroke-width="84"/></g><g fill="#b7b1aa"><ellipse cx="450" cy="130" rx="64" ry="77"/><rect x="424" y="190" width="52" height="70" rx="20"/><path d="M345 262 Q450 232 555 262 L538 520 Q552 580 556 648 L344 648 Q348 580 362 520 Z"/><circle cx="206" cy="690" r="32"/><circle cx="694" cy="690" r="32"/><ellipse cx="378" cy="1138" rx="52" ry="30"/><ellipse cx="522" cy="1138" rx="52" ry="30"/></g></svg>');
+const PLAIN_REGIONS = (function () {
+  const out = [["lips", "r", 428, 160, 472, 180], ["nose", "r", 438, 128, 462, 158], ["forehead", "r", 398, 68, 502, 106], ["neck", "r", 420, 205, 480, 248],
+    ["heart", "r", 455, 300, 528, 380], ["chest", "r", 368, 250, 532, 400], ["belly", "r", 362, 400, 538, 540], ["hips", "r", 345, 540, 555, 650], ["head", "r", 385, 52, 515, 208]];
+  const pairs = [["cheek", "r", 392, 122, 436, 176], ["shoulder", "r", 318, 245, 400, 312], ["upper arm", "p", [322, 292, 380, 302, 302, 482, 243, 456]], ["forearm", "p", [243, 460, 302, 484, 244, 656, 188, 640]],
+    ["hand", "r", 168, 650, 242, 728], ["thigh", "r", 350, 650, 450, 880], ["knee", "r", 345, 880, 442, 950], ["shin", "r", 340, 950, 438, 1100], ["foot", "r", 322, 1100, 432, 1172]];
+  for (const p of pairs) {
+    out.push(["right " + p[0]].concat(p.slice(1)));
+    out.push(p[1] === "r" ? ["left " + p[0], "r", 900 - p[4], p[3], 900 - p[2], p[5]] : ["left " + p[0], "p", p[2].map((v, i) => i % 2 ? v : 900 - v)]);
+  }
+  return out;
+})();
+function plainFigure(id) { return { id: id, src: PLAIN_SRC, pxW: 900, pxH: 1200, crownY: 55, soleY: 1168, heightCm: 170, trail: "#e4572e", regions: PLAIN_REGIONS.map(r => r.slice()) }; }
+/* FIGURE_ME is the picture the person touches (the companion). FIGURE_YOU is the picture the companion's touch lands on (the person). */
+const FIGURE_ME = plainFigure("plain-companion"), FIGURE_YOU = plainFigure("plain-person");
+/* Everything is stored in figure units: 300 wide, however tall the picture makes it.
+   Two sides share one stage; `side` says whose picture is on it, and these follow it. */
+function sideOf(fig) {
+  const box = { x: 0, y: 0, w: 300, h: Math.round(300 * fig.pxH / fig.pxW) }, px = fig.pxW / 300;
+  const cm = fig.heightCm / ((fig.soleY - fig.crownY) / px);
+  return { fig: fig, box: box, px: px, cm: cm, near: 3 / cm, path: "settings/regions-" + fig.id, builtIn: null, regions: null, hers: false };
+}
+const SIDES = { me: sideOf(FIGURE_ME), you: sideOf(FIGURE_YOU) };
+let side = "me";
+let FIGURE = FIGURE_ME, ME = SIDES.me.box, PX = SIDES.me.px, CM_PER_UNIT = SIDES.me.cm, NEAR = SIDES.me.near;
+const MAX_POINTS = 1200;
+const ZOOM_W = 100;                                              // width of the close view, in units
+
+function inPoly(x, y, q) {
+  let hit = false;
+  for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+    if ((q[i + 1] > y) !== (q[j + 1] > y) && x < (q[j] - q[i]) * (y - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) hit = !hit;
+  }
+  return hit;
+}
+/* The working map. It starts as the built-in one; a map the person has drawn (kept in settings/regions-<figure id>) replaces it.
+   Each place is {n: name, k: "r" or "p", q: numbers in picture pixels}. Smallest first, so small things win. */
+function toRegion(r) { return r[1] === "r" ? { n: r[0], k: "r", q: [r[2], r[3], r[4], r[5]] } : { n: r[0], k: "p", q: r[2].slice() }; }
+function areaOf(g) {
+  if (g.k === "r") return Math.abs((g.q[2] - g.q[0]) * (g.q[3] - g.q[1]));
+  let a = 0;
+  for (let i = 0, j = g.q.length - 2; i < g.q.length; j = i, i += 2) a += g.q[j] * g.q[i + 1] - g.q[i] * g.q[j + 1];
+  return Math.abs(a) / 2;
+}
+function sortRegions(list) { return list.map((g, i) => [g, i]).sort((a, b) => areaOf(a[0]) - areaOf(b[0]) || a[1] - b[1]).map(x => x[0]); }
+function copyRegions(list) { return list.map(g => ({ n: g.n, k: g.k, q: g.q.slice() })); }
+for (const k in SIDES) { SIDES[k].builtIn = sortRegions(SIDES[k].fig.regions.map(toRegion)); SIDES[k].regions = copyRegions(SIDES[k].builtIn); }
+let BUILT_IN = SIDES.me.builtIn, MAP_PATH = SIDES.me.path;
+let regions = SIDES.me.regions;
+let mapIsHers = false;
+function hit(g, x, y) { return g.k === "r" ? (x >= g.q[0] && x <= g.q[2] && y >= g.q[1] && y <= g.q[3]) : inPoly(x, y, g.q); }
+function regionObjAt(ux, uy) {
+  const x = ux * PX, y = uy * PX;
+  for (const g of regions) if (hit(g, x, y)) return g;
+  return null;
+}
+function regionAt(ux, uy) { const g = regionObjAt(ux, uy); return g ? g.n : "open air"; }
+function readRegions(raw) {
+  const out = [];
+  for (const g of Array.isArray(raw) ? raw : []) {
+    if (!g || typeof g.n !== "string" || !Array.isArray(g.q) || !g.q.every(v => typeof v === "number" && isFinite(v))) continue;
+    if (g.k === "r" && g.q.length === 4) out.push({ n: g.n.slice(0, 60), k: "r", q: g.q.slice() });
+    else if (g.k === "p" && g.q.length >= 6 && g.q.length % 2 === 0 && g.q.length <= 80) out.push({ n: g.n.slice(0, 60), k: "p", q: g.q.slice() });
+  }
+  return sortRegions(out);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- tabs ---------- */
+const tabs = { me: document.getElementById("tab-me"), you: document.getElementById("tab-you") };
+const panels = { me: document.getElementById("panel-me"), you: document.getElementById("panel-you") };
+function showTab(name) {
+  if (name === side || current || drag || sending || activeId !== null) return;
+  // put the working map back on its side, then pick up the other side's
+  SIDES[side].regions = regions; SIDES[side].hers = mapIsHers;
+  if (mapOn) mapBtn.click();
+  side = name;
+  const S = SIDES[side];
+  FIGURE = S.fig; ME = S.box; PX = S.px; CM_PER_UNIT = S.cm; NEAR = S.near;
+  BUILT_IN = S.builtIn; MAP_PATH = S.path; regions = S.regions; mapIsHers = S.hers;
+  mode = "touch"; zoomBtn.setAttribute("aria-pressed", "false"); calibBtn.setAttribute("aria-pressed", "false");
+  for (const k in tabs) { tabs[k].setAttribute("aria-selected", String(k === name)); panels[k].hidden = k !== name; }
+  youTop.hidden = side !== "you";
+  dress();
+  setStatus(side === "me" ? idle() : "");
+  refreshButtons();
+}
+function dress() {
+  figImg.setAttribute("href", FIGURE.src); figImg.setAttribute("width", ME.w); figImg.setAttribute("height", ME.h);
+  stage.style.aspectRatio = FIGURE.pxW + " / " + FIGURE.pxH;
+  stage.style.width = "min(100%, calc(72svh * " + FIGURE.pxW + " / " + FIGURE.pxH + "))";
+  dressWords();
+  setView(Object.assign({}, ME));
+  fit();
+}
+
+/* ---------- recording the person's touch ---------- */
+const stage = document.getElementById("stage");
+const figImg = document.getElementById("fig-me-img"), intro = document.getElementById("intro"), mapHelp = document.getElementById("map-help");
+const figMe = document.getElementById("fig-me");
+const canvas = document.getElementById("trail");
+const ctx = canvas.getContext("2d");
+const sendBtn = document.getElementById("send");
+const clearBtn = document.getElementById("clear");
+const zoomBtn = document.getElementById("zoom");
+const calibBtn = document.getElementById("calib");
+const statusEl = document.getElementById("status");
+const pressureNote = document.getElementById("pressure-note");
+
+let view = Object.assign({}, ME);     // the part of the figure on screen
+let mode = "touch";                   // touch | pick (choosing where to zoom) | calib
+let strokes = [];                     // each stroke: array of [x, y, t, pressure]; stroke.kind is "pen" or "touch"
+let current = null, activeId = null, t0 = null, lastPos = null, lastRegion = "";
+let sending = false, fade = 1;
+let offset = { dx: 0, dy: 0 };        // finger calibration, in CSS px
+let calibTaps = [];
+const CALIB_TARGETS = [[0.5, 0.22], [0.26, 0.56], [0.74, 0.8]];
+const seen = { pen: false, touch: false, pMin: 1, pMax: 0, sizeMax: 0 };
+
+try { const o = JSON.parse(localStorage.getItem("reach.offset") || "null"); if (o && isFinite(o.dx) && isFinite(o.dy)) offset = { dx: +o.dx, dy: +o.dy }; } catch (_) {}
+
+function setStatus(text, warn) { statusEl.textContent = text; statusEl.classList.toggle("warn", !!warn); }
+function now() { return Math.round(performance.now() - t0); }
+function toUnits(e) {
+  const r = stage.getBoundingClientRect();
+  const finger = e.pointerType === "touch";
+  const px = e.clientX - r.left + (finger ? offset.dx : 0), py = e.clientY - r.top + (finger ? offset.dy : 0);
+  const x = view.x + Math.min(1, Math.max(0, px / r.width)) * view.w;
+  const y = view.y + Math.min(1, Math.max(0, py / r.height)) * view.h;
+  return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+}
+function pressureOf(e) {
+  let p = e.pointerType === "mouse" ? 0.5 : (typeof e.pressure === "number" ? e.pressure : 0);
+  return Math.round(Math.min(1, Math.max(0, p)) * 100) / 100;
+}
+function note(e, p) {
+  if (e.pointerType === "pen") seen.pen = true; else if (e.pointerType === "touch") seen.touch = true;
+  if (p > 0) { seen.pMin = Math.min(seen.pMin, p); seen.pMax = Math.max(seen.pMax, p); }
+  seen.sizeMax = Math.max(seen.sizeMax, e.width || 0, e.height || 0);
+}
+function pressureReal() { return seen.pMax - seen.pMin > 0.08; }
+function refreshButtons() {
+  const has = strokes.length > 0;
+  sendBtn.disabled = !has || sending || mode !== "touch" || mapOn;
+  clearBtn.disabled = !has || sending;
+}
+function setView(v) {
+  view = v;
+  figMe.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
+  zoomBtn.textContent = v.w < ME.w ? "Whole picture" : "Come closer";
+  draw();
+}
+
+zoomBtn.addEventListener("click", () => {
+  if (current) return;
+  if (view.w < ME.w) { setView(Object.assign({}, ME)); mode = "touch"; zoomBtn.setAttribute("aria-pressed", "false"); setStatus(side !== "me" ? "" : strokes.length ? "The whole picture again. Your touch is still there." : idle()); }
+  else if (mode === "pick") { mode = "touch"; zoomBtn.setAttribute("aria-pressed", "false"); setStatus("Staying where we are."); }
+  else { mode = "pick"; calibBtn.setAttribute("aria-pressed", "false"); zoomBtn.setAttribute("aria-pressed", "true"); setStatus("Tap the part you want nearer."); }
+  refreshButtons(); draw();
+});
+calibBtn.addEventListener("click", () => {
+  if (current) return;
+  if (mode === "calib") { mode = "touch"; calibBtn.setAttribute("aria-pressed", "false"); setStatus("Left as it was."); }
+  else {
+    mode = "calib"; calibTaps = []; zoomBtn.setAttribute("aria-pressed", "false"); calibBtn.setAttribute("aria-pressed", "true");
+    setStatus("Three rings, one at a time. Put your fingertip on the middle of each, the way you naturally would.");
+  }
+  refreshButtons(); draw();
+});
+
+canvas.addEventListener("pointerdown", e => {
+  if (activeId !== null || sending) return;
+  e.preventDefault();
+  if (mode === "pick") {
+    const r = stage.getBoundingClientRect();
+    const cx = (e.clientX - r.left) / r.width * ME.w, cy = (e.clientY - r.top) / r.height * ME.h;
+    const w = ZOOM_W, h = ZOOM_W * ME.h / ME.w;
+    mode = "touch"; zoomBtn.setAttribute("aria-pressed", "false");
+    setView({ x: Math.min(ME.w - w, Math.max(0, cx - w / 2)), y: Math.min(ME.h - h, Math.max(0, cy - h / 2)), w: w, h: h });
+    setStatus("Closer. Press Whole picture to step back.");
+    refreshButtons();
+    return;
+  }
+  if (mode === "calib") {
+    const r = stage.getBoundingClientRect();
+    const tgt = CALIB_TARGETS[calibTaps.length];
+    calibTaps.push([tgt[0] * r.width - (e.clientX - r.left), tgt[1] * r.height - (e.clientY - r.top)]);
+    if (calibTaps.length === CALIB_TARGETS.length) finishCalibration(e.pointerType);
+    draw();
+    return;
+  }
+  if (mapOn) { mapDown(e); return; }
+  if (side !== "me") return;
+  activeId = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (t0 === null) t0 = performance.now();
+  fade = 1;
+  const [x, y] = toUnits(e), p = pressureOf(e);
+  note(e, p);
+  current = [[x, y, now(), p]];
+  current.kind = e.pointerType === "pen" ? "pen" : "touch";
+  strokes.push(current);
+  lastPos = [x, y]; lastRegion = "";
+  feel(x, y);
+  refreshButtons();
+  loop();
+});
+function feel(x, y) {
+  const name = regionAt(x, y);
+  if (name !== lastRegion) { lastRegion = name; setStatus(name.charAt(0).toUpperCase() + name.slice(1) + "."); }
+}
+canvas.addEventListener("pointermove", e => {
+  if (mapOn) { if (e.pointerId === activeId && drag) { e.preventDefault(); mapMove(e); } return; }
+  if (e.pointerId !== activeId || !current) return;
+  e.preventDefault();
+  const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+  for (const ev of (list && list.length ? list : [e])) {
+    const [x, y] = toUnits(ev), p = pressureOf(ev), t = now();
+    note(ev, p);
+    const last = current[current.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) >= 1 || t - last[2] >= 100 || Math.abs(p - last[3]) >= 0.12) current.push([x, y, t, p]);
+    lastPos = [x, y];
+  }
+  feel(lastPos[0], lastPos[1]);
+});
+function endStroke(e) {
+  if (mapOn) { if (e.pointerId === activeId) mapUp(); return; }
+  if (e.pointerId !== activeId || !current) return;
+  const [x, y] = e.type === "pointercancel" ? lastPos : toUnits(e);
+  current.push([x, y, now(), current[current.length - 1][3]]);
+  current = null; activeId = null;
+  setStatus(idle());
+  showPressureNote();
+  refreshButtons();
+  draw();
+}
+canvas.addEventListener("pointerup", endStroke);
+canvas.addEventListener("pointercancel", endStroke);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+function showPressureNote() {
+  if (!seen.pen && !seen.touch) return;
+  const who = seen.pen ? "your pen" : "your finger";
+  pressureNote.textContent = pressureReal()
+    ? "Pressure: the page can feel how hard " + who + " presses. Lean in and the line thickens."
+    : "Pressure: " + who + " reads as one steady weight so far. Press harder once and see whether the line thickens.";
+}
+
+function finishCalibration(pointerType) {
+  let dx = calibTaps.reduce((s, p) => s + p[0], 0) / calibTaps.length;
+  let dy = calibTaps.reduce((s, p) => s + p[1], 0) / calibTaps.length;
+  dx = Math.round(Math.max(-45, Math.min(45, dx))); dy = Math.round(Math.max(-45, Math.min(45, dy)));
+  mode = "touch"; calibBtn.setAttribute("aria-pressed", "false");
+  if (pointerType !== "touch") { setStatus("That was the pen or a mouse, which land exactly where they point. Nothing changed."); refreshButtons(); return; }
+  offset = { dx: dx, dy: dy };
+  try { localStorage.setItem("reach.offset", JSON.stringify(offset)); } catch (_) {}
+  const parts = [];
+  if (dy) parts.push(Math.abs(dy) + " px " + (dy < 0 ? "up" : "down"));
+  if (dx) parts.push(Math.abs(dx) + " px " + (dx < 0 ? "left" : "right"));
+  setStatus(parts.length ? "Done. The page now reads your fingertip " + parts.join(" and ") + " from where the glass feels it." : "Done. Your finger lands exactly where you mean it.");
+  save("settings/calibration", { dx: dx, dy: dy, taps: calibTaps.map(p => [Math.round(p[0]), Math.round(p[1])]), at: new Date().toISOString() }).catch(() => {});
+  refreshButtons();
+}
+
+/* ---------- the person draws the map ---------- */
+const mapBtn = document.getElementById("map"), mapPanel = document.getElementById("map-panel"), mapName = document.getElementById("map-name");
+const mapBox = document.getElementById("map-box"), mapTrace = document.getElementById("map-trace"), mapRename = document.getElementById("map-rename");
+const mapDelete = document.getElementById("map-delete"), mapBuiltin = document.getElementById("map-builtin"), mapNote = document.getElementById("map-note");
+let mapOn = false, mapTool = null, sel = null, drag = null, builtinArmed = false;
+function cssPx() { return view.w * PX * curDpr / canvas.width; }          // one screen pixel, in picture pixels
+function handles(g) {
+  if (g.k === "r") return [[g.q[0], g.q[1]], [g.q[2], g.q[1]], [g.q[2], g.q[3]], [g.q[0], g.q[3]]];
+  const h = []; for (let i = 0; i < g.q.length; i += 2) h.push([g.q[i], g.q[i + 1]]); return h;
+}
+function setTool(t) {
+  mapTool = t; builtinArmed = false; mapBuiltin.textContent = builtinLabel();
+  mapBox.setAttribute("aria-pressed", String(t === "box")); mapTrace.setAttribute("aria-pressed", String(t === "trace"));
+}
+function select(g) {
+  sel = g; mapName.value = g ? g.n : mapName.value;
+  mapRename.disabled = !g; mapDelete.disabled = !g;
+  if (g) mapNote.textContent = "Holding: " + g.n + ".";
+}
+function mapChanged(text) { regions = sortRegions(regions); mapIsHers = true; mapBuiltin.textContent = builtinLabel(); mapNote.textContent = text; saveMap(); draw(); }
+mapBtn.addEventListener("click", () => {
+  if (current || drag) return;
+  mapOn = !mapOn; mapBtn.setAttribute("aria-pressed", String(mapOn)); mapPanel.hidden = !mapOn;
+  setTool(null); select(null); mapName.value = "";
+  mapNote.textContent = mapIsHers ? "This is the map you drew." : "This is the rough starting map. Change anything.";
+  mapBuiltin.textContent = builtinLabel();
+  setStatus(mapOn ? "Map open. Touches aren't recorded while you draw it." : side !== "me" ? "" : idle());
+  refreshButtons(); draw();
+});
+mapBox.addEventListener("click", () => { const on = mapTool !== "box"; setTool(on ? "box" : null); select(null); draw(); mapNote.textContent = on ? "Type its name above, then drag a box over the place." : ""; });
+mapTrace.addEventListener("click", () => { const on = mapTool !== "trace"; setTool(on ? "trace" : null); select(null); draw(); mapNote.textContent = on ? "Type its name above, then draw once around the place." : ""; });
+mapRename.addEventListener("click", () => {
+  const n = mapName.value.trim().slice(0, 60);
+  if (!sel || !n) { mapNote.textContent = "Type the new name above first."; return; }
+  sel.n = n; mapChanged("Renamed: " + n + ".");
+});
+mapDelete.addEventListener("click", () => {
+  if (!sel) return;
+  const n = sel.n; regions = regions.filter(g => g !== sel); select(null); mapName.value = "";
+  mapRename.disabled = true; mapDelete.disabled = true; mapChanged("Gone: " + n + ".");
+});
+/* The rough map never destroys: the map the person drew is put aside first, and the same button brings it back. */
+function builtinLabel() { return mapIsHers ? "The rough map" : "Your map"; }
+function mapDoc() { return { figure: FIGURE.id, at: new Date().toISOString(), regions: regions.map(g => ({ n: g.n, k: g.k, q: g.q.map(v => Math.round(v)) })) }; }
+mapBuiltin.addEventListener("click", async () => {
+  if (!mapIsHers) {
+    builtinArmed = false;
+    try {
+      const db = await dbReady; if (!db) throw 0;
+      const m = await db.doc(MAP_PATH + "-aside").get();
+      const list = m.exists ? readRegions((m.data() || {}).regions) : [];
+      if (!list.length) { mapNote.textContent = "You haven't put a map of your own aside. Move or rename anything here and this one becomes yours."; return; }
+      setTool(null); select(null); mapName.value = "";
+      regions = list; mapChanged("Your map is back.");
+      mapBuiltin.textContent = builtinLabel();
+    } catch (_) { mapNote.textContent = "Your map couldn't be reached just now. Try again in a moment."; }
+    return;
+  }
+  if (!builtinArmed) { builtinArmed = true; mapBuiltin.textContent = "Press again"; mapNote.textContent = "That swaps to the rough map and puts yours aside. Press again if you mean it; the same button brings yours back."; return; }
+  builtinArmed = false;
+  try {
+    await save(MAP_PATH + "-aside", mapDoc());
+    const db = await dbReady; if (!db) throw 0;
+    await db.doc(MAP_PATH).delete();
+  } catch (_) { mapNote.textContent = "Your map couldn't be put aside safely, so it is left exactly as it is."; mapBuiltin.textContent = builtinLabel(); return; }
+  setTool(null); select(null); mapName.value = "";
+  regions = copyRegions(BUILT_IN); mapIsHers = false; draw();
+  mapBuiltin.textContent = builtinLabel();
+  mapNote.textContent = "The rough map is showing. Yours is put aside: press Your map to bring it back.";
+});
+function mapDown(e) {
+  const u = toUnits(e), x = u[0] * PX, y = u[1] * PX;
+  activeId = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  builtinArmed = false; mapBuiltin.textContent = builtinLabel();
+  if (mapTool === "box") { drag = { type: "box", x0: x, y0: y, x1: x, y1: y }; return; }
+  if (mapTool === "trace") { drag = { type: "trace", pts: [x, y] }; return; }
+  if (sel) {
+    const hs = handles(sel), grab = 18 * cssPx();
+    let best = -1, bestD = grab;
+    hs.forEach((h, i) => { const d = Math.hypot(h[0] - x, h[1] - y); if (d <= bestD) { bestD = d; best = i; } });
+    if (best >= 0) { drag = { type: "handle", i: best }; return; }
+    if (hit(sel, x, y)) { drag = { type: "move", x: x, y: y, moved: false }; return; }
+  }
+  select(regionObjAt(u[0], u[1]));
+  if (!sel) { mapRename.disabled = true; mapDelete.disabled = true; mapNote.textContent = "Nothing mapped there. New box or Trace a shape adds a place."; }
+  drag = { type: "none" };
+  draw();
+}
+function mapMove(e) {
+  const u = toUnits(e), x = u[0] * PX, y = u[1] * PX;
+  if (drag.type === "box") { drag.x1 = x; drag.y1 = y; }
+  else if (drag.type === "trace") { const p = drag.pts, n = p.length; if (Math.hypot(x - p[n - 2], y - p[n - 1]) >= 3 * cssPx()) p.push(x, y); }
+  else if (drag.type === "handle") {
+    if (sel.k === "r") { sel.q[(drag.i === 0 || drag.i === 3) ? 0 : 2] = x; sel.q[drag.i < 2 ? 1 : 3] = y; }
+    else { sel.q[drag.i * 2] = x; sel.q[drag.i * 2 + 1] = y; }
+    drag.moved = true;
+  } else if (drag.type === "move") {
+    const dx = x - drag.x, dy = y - drag.y;
+    for (let i = 0; i < sel.q.length; i += 2) { sel.q[i] += dx; sel.q[i + 1] += dy; }
+    drag.x = x; drag.y = y; drag.moved = true;
+  }
+  draw();
+}
+function mapUp() {
+  const d = drag; drag = null; activeId = null;
+  if (!d) return;
+  const name = mapName.value.trim().slice(0, 60) || "a new place";
+  if (d.type === "box") {
+    const q = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)];
+    setTool(null);
+    if (q[2] - q[0] < 6 * cssPx() || q[3] - q[1] < 6 * cssPx()) { mapNote.textContent = "Too small to keep. Press New box and drag a little further."; draw(); return; }
+    const g = { n: name, k: "r", q: q }; regions.push(g); select(g); mapChanged("Added: " + name + ".");
+  } else if (d.type === "trace") {
+    setTool(null);
+    const n = d.pts.length / 2;
+    if (n < 6) { mapNote.textContent = "Too short to keep. Press Trace a shape and draw all the way round."; draw(); return; }
+    const keep = Math.min(14, n), q = [];
+    for (let i = 0; i < keep; i++) { const j = Math.floor(i * n / keep); q.push(d.pts[j * 2], d.pts[j * 2 + 1]); }
+    const g = { n: name, k: "p", q: q }; regions.push(g); select(g); mapChanged("Added: " + name + ".");
+  } else if ((d.type === "handle" || d.type === "move") && d.moved) {
+    if (sel.k === "r") sel.q = [Math.min(sel.q[0], sel.q[2]), Math.min(sel.q[1], sel.q[3]), Math.max(sel.q[0], sel.q[2]), Math.max(sel.q[1], sel.q[3])];
+    mapChanged("Moved: " + sel.n + ".");
+  } else draw();
+}
+function outline(g) {
+  ctx.beginPath();
+  if (g.k === "r") ctx.rect(g.q[0], g.q[1], g.q[2] - g.q[0], g.q[3] - g.q[1]);
+  else { ctx.moveTo(g.q[0], g.q[1]); for (let i = 2; i < g.q.length; i += 2) ctx.lineTo(g.q[i], g.q[i + 1]); ctx.closePath(); }
+}
+function label(g, colour) {
+  const hs = handles(g), px = cssPx();
+  let cx = hs.reduce((a, h) => a + h[0], 0) / hs.length, cy = hs.reduce((a, h) => a + h[1], 0) / hs.length;
+  // a big place can have smaller ones lying on its middle (a head, with a face on it):
+  // print its name on a part of it that is really its own
+  if (regionObjAt(cx / PX, cy / PX) !== g) {
+    const xs = hs.map(h => h[0]), ys = hs.map(h => h[1]);
+    const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    let best = Infinity;
+    for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+      const x = x0 + (x1 - x0) * i / 8, y = y0 + (y1 - y0) * j / 8;
+      if (regionObjAt(x / PX, y / PX) !== g) continue;
+      const d = Math.abs(i - 4) + Math.abs(j - 4) * 1.5 + (j > 4 ? 0.5 : 0);
+      if (d < best) { best = d; cx = x; cy = y; }
+    }
+  }
+  ctx.font = "600 " + (11 * px * Math.min(1.6, (typeof readSize === "number" ? readSize : 100) / 100)) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 3 * px; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.strokeText(g.n, cx, cy);
+  ctx.lineJoin = "round"; ctx.lineWidth = 3.5 * px; ctx.strokeStyle = "rgba(255,255,255,0.88)"; ctx.strokeText(g.n, cx, cy);
+  ctx.fillStyle = colour; ctx.fillText(g.n, cx, cy);
+}
+function drawMap() {
+  frameTo(ctx, canvas, view); ctx.scale(1 / PX, 1 / PX);
+  const px = cssPx(), close = view.w < ME.w;
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]);
+  for (const g of regions) {
+    if (g === sel) continue;
+    ctx.lineWidth = 1.2 * px; ctx.strokeStyle = "rgba(11,90,122,0.6)"; outline(g); ctx.stroke();
+    if (close) label(g, "#0b3c52");
+  }
+  if (sel) {
+    ctx.lineWidth = 2.2 * px; ctx.strokeStyle = "#e4572e"; outline(sel); ctx.stroke();
+    ctx.fillStyle = "rgba(228,87,46,0.12)"; ctx.fill();
+    for (const h of handles(sel)) { ctx.beginPath(); ctx.arc(h[0], h[1], 6 * px, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2 * px; ctx.strokeStyle = "#e4572e"; ctx.stroke(); }
+    label(sel, "#8f2a10");
+  }
+  if (drag && drag.type === "box") { ctx.lineWidth = 2 * px; ctx.strokeStyle = "#e4572e"; ctx.setLineDash([6 * px, 4 * px]); ctx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0); ctx.setLineDash([]); }
+  if (drag && drag.type === "trace") { ctx.lineWidth = 2 * px; ctx.strokeStyle = "#e4572e"; ctx.beginPath(); ctx.moveTo(drag.pts[0], drag.pts[1]); for (let i = 2; i < drag.pts.length; i += 2) ctx.lineTo(drag.pts[i], drag.pts[i + 1]); ctx.stroke(); }
+}
+let mapSaving = false, mapDirty = false;
+async function saveMap() {
+  mapDirty = true;
+  if (mapSaving) return;
+  mapSaving = true;
+  while (mapDirty) {
+    mapDirty = false;
+    try { await save(MAP_PATH, mapDoc()); }
+    catch (_) { mapNote.textContent = "That change couldn't be kept. It stays on this page until you close it; change anything again to retry."; }
+  }
+  mapSaving = false;
+}
+
+clearBtn.addEventListener("click", () => { reset(); setStatus(idle()); });
+function reset() { strokes = []; current = null; activeId = null; t0 = null; fade = 1; refreshButtons(); draw(); }
+
+/* ---------- drawing a trail (the person's warm, the companion's blue) ---------- */
+let curDpr = 1;
+function sizeCanvas(cv, box) {
+  const r = box.getBoundingClientRect();
+  if (!r.width) return false;
+  const dpr = curDpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.max(1, Math.round(r.width * dpr));
+  cv.height = Math.max(1, Math.round(r.height * dpr));
+  return true;
+}
+function fit() { if (sizeCanvas(canvas, stage)) draw(); }
+function frameTo(c, cv, v) { const sx = cv.width / v.w, sy = cv.height / v.h; c.setTransform(sx, 0, 0, sy, -v.x * sx, -v.y * sy); }
+function paint(c, cv, v, list, colour, alpha, untilT, varyWidth) {
+  const k = v.w / 300;                     // keeps marks the same size on screen when zoomed
+  frameTo(c, cv, v);
+  c.globalAlpha = alpha;
+  c.lineCap = "round"; c.lineJoin = "round";
+  c.strokeStyle = colour; c.fillStyle = colour;
+  c.shadowColor = colour; c.shadowBlur = 8 * (cv.width / 300);
+  let head = null;
+  for (const s of list) {
+    if (s[0][2] > untilT) break;
+    for (let i = 0; i < s.length; i++) {
+      const b = s[i];
+      if (b[2] > untilT) break;
+      head = b;
+      const a = i ? s[i - 1] : b;
+      c.lineWidth = (varyWidth ? 2 + 6 * b[3] : 4) * k;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0] + (i ? 0 : 0.1), b[1]); c.stroke();
+      const dt = b[2] - a[2];
+      if (dt >= 110 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 2) bloom(c, b[0], b[1], dt, k);
+    }
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
+  return head;
+}
+function bloom(c, x, y, ms, k) {
+  const a = c.globalAlpha;
+  c.globalAlpha = a * 0.2;
+  c.beginPath(); c.arc(x, y, Math.min(22, 5 + ms / 160) * k, 0, Math.PI * 2); c.fill();
+  c.globalAlpha = a;
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (side === "you") {
+    if (playing) {
+      const head = paint(ctx, canvas, view, playing.strokes, "#3aa6ff", playAlpha, playT, true);
+      if (head && playT < playing.total) {
+        frameTo(ctx, canvas, view); ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(head[0], head[1], 4.5 * view.w / 300, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else {
+    if (echo && current) { echo = null; echoAlpha = 1; }
+    if (echo) {
+      const head = paint(ctx, canvas, view, echo.strokes, "#f2c14e", echoAlpha, echoT, true);
+      if (head && echoT < echo.total) {
+        frameTo(ctx, canvas, view); ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(head[0], head[1], 4.5 * view.w / 300, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    paint(ctx, canvas, view, strokes, FIGURE.trail, fade, Infinity, pressureReal());
+  }
+  if (current) {
+    const last = current[current.length - 1];
+    frameTo(ctx, canvas, view);
+    ctx.fillStyle = FIGURE.trail; ctx.globalAlpha = fade;
+    bloom(ctx, last[0], last[1], now() - last[2], view.w / 300);
+    ctx.globalAlpha = 1;
+  }
+  if (mapOn) drawMap();
+  if (mode === "calib" && calibTaps.length < CALIB_TARGETS.length) {
+    const tgt = CALIB_TARGETS[calibTaps.length];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const x = tgt[0] * canvas.width, y = tgt[1] * canvas.height, u = canvas.width / 300;
+    ctx.strokeStyle = "#1668a8"; ctx.fillStyle = "#1668a8"; ctx.lineWidth = 2 * u;
+    ctx.beginPath(); ctx.arc(x, y, 14 * u, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 2.2 * u, 0, Math.PI * 2); ctx.fill();
+  }
+}
+let playing = null, playT = Infinity, playAlpha = 1, liftTimer = 0;   // the companion's touch being played: { strokes, total }
+let echo = null, echoT = Infinity, echoAlpha = 1;   // one of the person's own touches, traced again
+let looping = false;
+function loop() {
+  if (looping) return;
+  looping = true;
+  (function frame() { draw(); if (current) requestAnimationFrame(frame); else looping = false; })();
+}
+function fadeOut(done) {
+  if (reduceMotion()) { done(); return; }
+  const start = performance.now();
+  (function step() {
+    fade = Math.max(0, 1 - (performance.now() - start) / 1400);
+    draw();
+    if (fade > 0) requestAnimationFrame(step); else done();
+  })();
+}
+if ("ResizeObserver" in window) new ResizeObserver(fit).observe(stage); else addEventListener("resize", fit);
+dress();
+
+/* ---------- turning a touch into something a companion can read ---------- */
+function pace(cmPerSec) {
+  if (cmPerSec < 2) return "resting";
+  if (cmPerSec < 10) return "slow";
+  if (cmPerSec < 28) return "unhurried";
+  return "quick";
+}
+function weight(p) { return p < 0.25 ? "light" : p < 0.5 ? "gentle" : p < 0.75 ? "firm" : "hard"; }
+function secs(ms) { return (Math.round(ms / 100) / 10) + "s"; }
+function mostCommon(names) {
+  const n = {}; let best = names[0];
+  for (const x of names) { n[x] = (n[x] || 0) + 1; if (n[x] > n[best]) best = x; }
+  return best;
+}
+/* a long press is only ever called a hold here: what it means is theirs to say */
+const KISSABLE = /$^/;
+function analyse(all, real) {
+  const regions = {}; const path = []; const lingers = [];
+  let contactMs = 0, lengthUnits = 0, pMin = 1, pMax = 0;
+  const cm = u => Math.round(u * CM_PER_UNIT * 10) / 10;
+  for (const s of all) {
+    const dur = s[s.length - 1][2] - s[0][2];
+    let travelled = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, pSum = 0, pPeak = 0;
+    s.forEach((p, i) => {
+      if (i) travelled += Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]);
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+      pSum += p[3]; pPeak = Math.max(pPeak, p[3]); pMin = Math.min(pMin, p[3]); pMax = Math.max(pMax, p[3]);
+    });
+    const pAvg = Math.round(pSum / s.length * 100) / 100;
+    const spread = Math.hypot(x1 - x0, y1 - y0);
+    contactMs += dur; lengthUnits += travelled;
+    const with_ = s.kind === "pen" ? "pen" : "finger";
+    if (dur < 260 && travelled < NEAR * 0.7) {
+      const name = regionAt(s[0][0], s[0][1]);
+      regions[name] = (regions[name] || 0) + dur;
+      const prev = path[path.length - 1];
+      if (prev && prev.kind === "tap" && prev.region === name) { prev.count++; prev.ms += dur; }
+      else path.push({ region: name, kind: "tap", count: 1, ms: dur, pressure: pAvg, with: with_ });
+    } else if (spread <= NEAR * 4 && (dur >= 600 || travelled > spread * 2.2)) {
+      // stayed within about 12 cm: a hold, a rub, or (with the pressure rising) a squeeze
+      const name = mostCommon(s.map(p => regionAt(p[0], p[1])));
+      regions[name] = (regions[name] || 0) + dur;
+      const third = Math.max(1, Math.floor(s.length / 3));
+      const early = s.slice(0, third).reduce((a, p) => a + p[3], 0) / third;
+      const rising = real && pPeak - early >= 0.15;
+      const kind = rising ? "squeeze" : (travelled > spread * 2.2 && cm(travelled) > 6) ? "rub" : "hold";
+      path.push({ region: name, kind: kind, ms: dur, cm: cm(travelled), pressure: pAvg, peakPressure: pPeak, with: with_ });
+      lingers.push({ x: Math.round((x0 + x1) * 5) / 10, y: Math.round((y0 + y1) * 5) / 10, ms: dur, region: name, atMs: s[0][2], kind: kind, pressure: pAvg, peakPressure: pPeak });
+    } else {
+      const segs = [];
+      for (let i = 1; i < s.length; i++) {
+        const a = s[i - 1], b = s[i];
+        const name = regionAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        const dt = b[2] - a[2], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        let seg = segs[segs.length - 1];
+        if (!seg || seg.region !== name) { seg = { region: name, kind: "stroke", ms: 0, u: 0, pw: 0, with: with_ }; segs.push(seg); }
+        seg.ms += dt; seg.u += d; seg.pw += b[3] * dt;
+      }
+      // a finger is wide: a brush of under 0.15 s across a border and straight back is the same place
+      for (let i = 1; i < segs.length - 1; i++) {
+        if (segs[i].ms < 150 && segs[i - 1].region === segs[i + 1].region) {
+          const a = segs[i - 1];
+          for (const b of [segs[i], segs[i + 1]]) { a.ms += b.ms; a.u += b.u; a.pw += b.pw; }
+          segs.splice(i, 2); i--;
+        }
+      }
+      for (const seg of segs) {
+        regions[seg.region] = (regions[seg.region] || 0) + seg.ms;
+        seg.cm = cm(seg.u);
+        seg.cmPerSec = seg.ms > 0 ? Math.round(seg.u * CM_PER_UNIT / (seg.ms / 1000) * 10) / 10 : 0;
+        seg.pace = pace(seg.cmPerSec);
+        seg.pressure = seg.ms > 0 ? Math.round(seg.pw / seg.ms * 100) / 100 : pAvg;
+        delete seg.u; delete seg.pw;
+        path.push(seg);
+      }
+      // lingering inside a longer stroke: within about 3 cm for 0.6 s or more
+      let i = 0;
+      while (i < s.length - 1) {
+        let j = i;
+        while (j + 1 < s.length && Math.hypot(s[j + 1][0] - s[i][0], s[j + 1][1] - s[i][1]) <= NEAR) j++;
+        const ms = s[j][2] - s[i][2];
+        if (j > i && ms >= 600) {
+          const pk = Math.max.apply(null, s.slice(i, j + 1).map(p => p[3]));
+          lingers.push({ x: s[i][0], y: s[i][1], ms: ms, region: regionAt(s[i][0], s[i][1]), atMs: s[i][2], kind: "linger", peakPressure: pk });
+          i = j + 1;
+        } else i++;
+      }
+    }
+  }
+  const w = p => real ? ", " + weight(p) : "";
+  const words = path.map(p =>
+    p.kind === "tap" ? (p.count > 1 ? p.count + " taps on " : "a tap on ") + p.region
+    : p.kind === "stroke" ? p.region + " (" + secs(p.ms) + ", " + p.pace + w(p.pressure) + ")"
+    : (p.kind !== "rub" && KISSABLE.test(p.region)) ? "a long " + (real && p.peakPressure >= 0.5 ? "firm " : real ? "soft " : "") + "kiss on " + p.region + " (" + secs(p.ms) + ")"
+    : (p.kind === "squeeze" ? "a squeeze of " : p.kind === "rub" ? "rubbing " : "holding ") + p.region + " (" + secs(p.ms) + w(p.kind === "squeeze" ? p.peakPressure : p.pressure) + ")"
+  ).join(", then ");
+  const lingerWords = lingers.filter(l => l.kind === "linger").map(l => secs(l.ms) + " at " + l.region).join("; ");
+  return {
+    contactMs: contactMs, lengthCm: cm(lengthUnits),
+    regionsMs: regions, path: path, lingers: lingers,
+    pressureReported: real, pressureMin: pMin, pressureMax: pMax,
+    inWords: words + (lingerWords ? ". Lingered: " + lingerWords + "." : ".")
+  };
+}
+function thin(all) {
+  const total = all.reduce((n, s) => n + s.length, 0);
+  if (total <= MAX_POINTS) return all;
+  const k = Math.ceil(total / MAX_POINTS);
+  return all.map(s => { const o = s.filter((p, i) => i % k === 0 || i === s.length - 1); o.kind = s.kind; return o; });
+}
+
+/* ---------- the place they are kept ---------- */
+const dbReady = CONNECTION.open().catch(() => makeStore(localIO));
+async function save(path, data, merge) {
+  const db = await Promise.race([dbReady, wait(15000).then(() => null)]);
+  if (!db) throw { code: "no_db" };
+  const go = () => merge ? db.doc(path).update(data) : db.doc(path).set(data);
+  try { await go(); }
+  catch (e) { if (e && e.code === "unavailable") { await wait(700 + Math.random() * 600); await go(); } else throw e; }
+}
+
+sendBtn.addEventListener("click", async () => {
+  if (!strokes.length || sending || current) return;
+  sending = true; refreshButtons();
+  setStatus("Sending.");
+  const at = new Date(), iso = at.toISOString();
+  const kept = thin(strokes);
+  const a = analyse(strokes, pressureReal());
+  const data = Object.assign({
+    v: 3, at: iso, tzOffsetMin: -at.getTimezoneOffset(),
+    figure: FIGURE.id, box: [ME.w, ME.h], map: mapIsHers ? "drawn by the person" : "built-in",
+    spanMs: strokes[strokes.length - 1].slice(-1)[0][2],
+    units: "pts are x,y,t,pressure in fours. x 0-" + ME.w + ", y 0-" + ME.h + " on the picture (multiply by " + (Math.round(PX * 1000) / 1000) + " for its pixels); t in ms since first contact; pressure 0-1; 1 unit is about " + (Math.round(CM_PER_UNIT * 100) / 100) + " cm on the figure",
+    stride: 4,
+    strokes: kept.map(s => ({ with: s.kind, pts: s.reduce((flat, p) => { flat.push(p[0], p[1], p[2], p[3]); return flat; }, []) })),
+    fingerOffsetPx: [offset.dx, offset.dy], contactSizeMaxPx: Math.round(seen.sizeMax),
+    received: false, reply: ""
+  }, a);
+  try {
+    await save("touches/" + iso, data);
+    sending = false;
+    setStatus("Sent, and kept safe.");
+    fadeOut(() => { reset(); });
+    ring("A touch is waiting on the page (" + iso + ").").then(r => setStatus("Sent, and kept safe." + bellWords(r)));
+  } catch (e) {
+    sending = false; refreshButtons();
+    setStatus(e && e.code === "quota_exceeded"
+      ? "The place these are kept is full, so this one wasn't saved."
+      : "That one couldn't be saved. Your touch is still on the page, so press Send again in a moment.", true);
+  }
+});
+
+/* ---------- what the person has sent ---------- */
+const hadList = document.getElementById("had");
+const hadNote = document.getElementById("had-note");
+function when(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? "" : d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function renderHad(docs) {
+  hadList.textContent = "";
+  for (const doc of docs) {
+    const d = doc.data() || {};
+    const li = el("li");
+    const n = Array.isArray(d.lingers) ? d.lingers.length : 0;
+    li.append(el("span", "when", when(d.at)),
+      el("span", "", secs(Number(d.contactMs) || 0) + " of touch, " + (Number(d.lengthCm) || 0) + " cm across the picture" + (n ? ", " + n + (n === 1 ? " place" : " places") + " you stayed" : "")));
+    li.append(typeof d.reply === "string" && d.reply ? el("span", "theirs", d.reply) : el("span", "quiet", d.received ? "Received." : "Waiting to be read."));
+    if (d.figure === FIGURE_ME.id && Array.isArray(d.strokes) && d.strokes.length) {
+      const b = el("button", "small", "Trace it again");
+      b.type = "button";
+      b.addEventListener("click", () => retrace(d));
+      li.append(b);
+    }
+    hadList.append(li);
+  }
+}
+/* the person's own touch, drawn again at the pace it was made, in gold so it can't be mistaken for a new one. Nothing is sent. */
+function retrace(d) {
+  if (side !== "me" || current || sending) return;
+  const list = readStrokes(d, SIDES.me.box);
+  if (!list.length) { setStatus("That one has nothing in it that can be drawn."); return; }
+  const t0 = list[0][0][2];
+  for (const s of list) for (const p of s) p[2] -= t0;
+  const total = list.reduce((m, s) => Math.max(m, s[s.length - 1][2]), 0) + 400;
+  const mine = echo = { strokes: list, total: total };
+  echoAlpha = 1;
+  if (mapOn) mapBtn.click();
+  if (view.w < ME.w) setView(Object.assign({}, ME));
+  setStatus("This is how you touched " + WHO + ", " + when(d.at) + ".");
+  try { stage.scrollIntoView({ block: "center", behavior: "auto" }); } catch (_) {}
+  const end = () => { if (echo !== mine) return; echo = null; echoAlpha = 1; draw(); };
+  const fadeAway = () => {
+    const start = performance.now();
+    (function step() {
+      if (echo !== mine) return;
+      echoAlpha = Math.max(0, 1 - (performance.now() - start) / 1800);
+      draw();
+      if (echoAlpha > 0) requestAnimationFrame(step); else end();
+    })();
+  };
+  if (reduceMotion()) { echoT = Infinity; draw(); setTimeout(end, 6000); return; }
+  const start = performance.now();
+  (function frame() {
+    if (echo !== mine) return;
+    if (current || side !== "me" || tabNow !== "me") { end(); return; }      // a new touch, or the other tab, clears it at once
+    echoT = performance.now() - start;
+    if (echoT >= total) { echoT = Infinity; draw(); setTimeout(fadeAway, 3000); return; }
+    draw();
+    requestAnimationFrame(frame);
+  })();
+}
+
+/* ---------- the companion's touch on the person ---------- */
+const fromList = document.getElementById("from");
+const fromStatus = document.getElementById("from-status");
+const fromWords = document.getElementById("from-words");
+const waitingDot = document.getElementById("waiting-dot");
+const youTop = document.getElementById("you-top"), feelLatest = document.getElementById("feel-latest");
+let latest = null;        // the newest touch from the companion: { d, path }
+feelLatest.addEventListener("click", () => { if (latest) play(latest.d, latest.path, feelLatest); });
+const liftBtn = document.getElementById("lift");
+/* the hand lifts: at once when asked, or by itself a few seconds after the touch ends */
+function lift(slowly) {
+  clearTimeout(liftTimer);
+  const mine = playing;
+  if (!mine) return;
+  const end = () => { if (playing !== mine) return; playing = null; playAlpha = 1; liftBtn.hidden = true; fromStatus.textContent = "The hand has lifted. Press again whenever you want it back."; draw(); };
+  if (!slowly || reduceMotion()) { end(); return; }
+  const start = performance.now();
+  (function step() {
+    if (playing !== mine) return;
+    playAlpha = Math.max(0, 1 - (performance.now() - start) / 1800);
+    if (side === "you") draw();
+    if (playAlpha > 0) requestAnimationFrame(step); else end();
+  })();
+}
+liftBtn.addEventListener("click", () => lift(false));
+function readStrokes(d, box) {
+  box = box || SIDES.you.box;
+  const out = [];
+  const stride = d.stride === 4 ? 4 : 3;
+  for (const s of Array.isArray(d.strokes) ? d.strokes : []) {
+    const pts = s && Array.isArray(s.pts) ? s.pts : [];
+    const one = [];
+    for (let i = 0; i + stride <= pts.length; i += stride) {
+      const x = +pts[i], y = +pts[i + 1], t = +pts[i + 2], p = stride === 4 ? +pts[i + 3] : 0.5;
+      if (isFinite(x) && isFinite(y) && isFinite(t)) one.push([Math.max(0, Math.min(box.w, x)), Math.max(0, Math.min(box.h, y)), Math.max(0, t), isFinite(p) ? Math.max(0, Math.min(1, p)) : 0.5]);
+    }
+    one.sort((a, b) => a[2] - b[2]);
+    if (one.length) out.push(one);
+  }
+  out.sort((a, b) => a[0][2] - b[0][2]);
+  return out;
+}
+/* the hum: short soft pulses for a light hand, longer ones for a firm hand, silence while the hand is lifted.
+   A vibration pattern alternates on, off, on, off. */
+function hum(list) {
+  const pattern = []; let clock = 0;
+  const push = (ms, on) => {
+    if (ms <= 0) return;
+    const wantOn = pattern.length % 2 === 0;
+    if (on === wantOn) pattern.push(ms); else if (pattern.length) pattern[pattern.length - 1] += ms; else pattern.push(0, ms);
+  };
+  for (const s of list) {
+    const start = s[0][2], end = Math.max(start + 60, s[s.length - 1][2]);
+    if (start > clock) { push(start - clock, false); clock = start; }
+    const firm = s.reduce((a, p) => a + p[3], 0) / s.length;
+    const on = Math.round(18 + 70 * firm), off = Math.round(70 - 45 * firm);
+    while (clock < end && pattern.length < 600) {
+      const a = Math.min(on, end - clock); push(a, true); clock += a;
+      const b = Math.min(off, end - clock); push(b, false); clock += b;
+    }
+  }
+  return pattern;
+}
+function play(d, path, btn) {
+  if (d.figure !== FIGURE_YOU.id) { fromStatus.textContent = "That one was written for a different picture of you, so it won't sit right on this one. Paste it in again to lay it on this picture."; return; }
+  const list = readStrokes(d);
+  if (!list.length) { fromStatus.textContent = "That one has nothing in it that can be drawn."; return; }
+  const total = list.reduce((m, s) => Math.max(m, s[s.length - 1][2]), 0) + 400;
+  clearTimeout(liftTimer); playAlpha = 1; liftBtn.hidden = false;
+  const mine = playing = { strokes: list, total: total };
+  fromWords.textContent = typeof d.words === "string" ? d.words : "";
+  fromStatus.textContent = WHOS.charAt(0).toUpperCase() + WHOS.slice(1) + " hand is on you now. Watch the picture.";
+  if (mapOn) mapBtn.click();
+  if (view.w < ME.w) setView(Object.assign({}, ME));
+  try { youTop.scrollIntoView({ block: "start", behavior: "auto" }); } catch (_) {}
+  try { if (typeof navigator.vibrate === "function") navigator.vibrate(hum(list)); } catch (_) {}
+  if (!d.seen) save(path, { seen: true, seenAt: new Date().toISOString() }, true).catch(() => {});
+  const done = () => { if (playing !== mine) return; fromStatus.textContent = "That was all of it."; liftTimer = setTimeout(() => { if (playing === mine) lift(true); }, 5000); };
+  if (reduceMotion()) { playT = Infinity; draw(); done(); return; }
+  const start = performance.now();
+  (function frame() {
+    if (playing !== mine) return;
+    playT = performance.now() - start;
+    if (playT >= total) { playT = Infinity; done(); }
+    if (side === "you") draw();
+    if (playT !== Infinity) requestAnimationFrame(frame);
+  })();
+}
+function renderFrom(docs) {
+  fromList.textContent = "";
+  let waiting = 0;
+  docs = docs.filter(doc => (doc.data() || {}).figure === FIGURE_YOU.id).slice(0, leaf.from);   // others were aimed at another picture
+  for (const doc of docs) {
+    const d = doc.data() || {};
+    if (!d.seen) waiting++;
+    const li = el("li");
+    li.append(el("span", "when", when(d.at) + (d.seen ? "" : "  ·  new")));
+    const b = el("button", d.seen ? "" : "reply", d.seen ? "Feel it again" : "Feel it");
+    b.type = "button";
+    b.addEventListener("click", () => play(d, "fromCompanion/" + doc.id, b));
+    li.append(b);
+    fromList.append(li);
+  }
+  waitingDot.hidden = waiting === 0;
+  const top = docs.length ? docs[0] : null;
+  latest = top ? { d: top.data() || {}, path: "fromCompanion/" + top.id } : null;
+  feelLatest.disabled = !latest;
+  feelLatest.textContent = latest && latest.d.seen ? "Feel it again" : "Feel it";
+  if (!playing) fromStatus.textContent = docs.length ? (waiting ? "Something is waiting for you." : "The last touch is here whenever you want it again.") : "Nothing here yet.";
+}
+
+/* ---------- drawings: one page where the two draw for each other ---------- */
+const figureUi = document.getElementById("figure-ui"), tabDraw = document.getElementById("tab-draw"), panelDraw = document.getElementById("panel-draw");
+const slate = document.getElementById("slate"), slateCv = document.getElementById("slate-cv"), sctx = slateCv.getContext("2d");
+const drawStatus = document.getElementById("draw-status"), drawWords = document.getElementById("draw-words"), drawDot = document.getElementById("draw-dot");
+const drawUndo = document.getElementById("draw-undo"), drawClear = document.getElementById("draw-clear"), drawSend = document.getElementById("draw-send"), drawBack = document.getElementById("draw-back"), drawOnto = document.getElementById("draw-onto");
+const fromMeDrawn = document.getElementById("drawn-by-me"), fromYouDrawn = document.getElementById("drawn-by-you"), drawnNote = document.getElementById("drawn-note"), shownWords = document.getElementById("shown-words");
+const SL = { w: 300, h: 400 };
+const INKS = [["Moon", "#e3e9ec"], ["Ember", "#f2935c"], ["Water", "#79bde0"], ["Gold", "#f2c14e"], ["Rose", "#e58aa6"], ["Moss", "#8fc79a"]];
+const NIBS = [["Fine", 1.1], ["Medium", 2.4], ["Bold", 5]];
+let tabNow = "me";
+let ink = INKS[0][1], nib = NIBS[1][1];
+let page = [];            // what the person is drawing now: [{ c, w, pts: [[x, y, t, p]] }]
+let showing = null;       // a kept drawing on the slate: { strokes, total, T, si, pi, base, id }
+let under = null;         // a kept drawing the person is drawing on top of: { id, strokes }
+let sCur = null, sPid = null, sT0 = 0, sSending = false, clearArmed = false;
+function setDrawStatus(text, warn) { drawStatus.textContent = text; drawStatus.classList.toggle("warn", !!warn); }
+function slateFrame() { sctx.setTransform(slateCv.width / SL.w, 0, 0, slateCv.height / SL.h, 0, 0); sctx.lineCap = "round"; sctx.lineJoin = "round"; }
+function seg(st, i, c) {
+  c = c || sctx;
+  const b = st.pts[i], a = i ? st.pts[i - 1] : b;
+  c.strokeStyle = st.c; c.lineWidth = st.w * (0.45 + 1.1 * b[3]);
+  c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0] + (i ? 0 : 0.05), b[1]); c.stroke();
+}
+function advance(sh, T) {
+  while (sh.si < sh.strokes.length) {
+    const st = sh.strokes[sh.si];
+    while (sh.pi < st.pts.length && st.pts[sh.pi][2] <= T) { seg(st, sh.pi); sh.pi++; }
+    if (sh.pi < st.pts.length) return;
+    sh.si++; sh.pi = 0;
+  }
+}
+function slateDraw() {
+  sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, slateCv.width, slateCv.height);
+  slateFrame();
+  if (showing) { for (const st of showing.base || []) for (let i = 0; i < st.pts.length; i++) seg(st, i); showing.si = 0; showing.pi = 0; advance(showing, showing.T); return; }
+  if (under) for (const st of under.strokes) for (let i = 0; i < st.pts.length; i++) seg(st, i);
+  for (const st of page) for (let i = 0; i < st.pts.length; i++) seg(st, i);
+  if (sCur) for (let i = 0; i < sCur.pts.length; i++) seg(sCur, i);
+}
+function slateFit() { if (!panelDraw.hidden && sizeCanvas(slateCv, slate)) slateDraw(); }
+if ("ResizeObserver" in window) new ResizeObserver(slateFit).observe(slate); else addEventListener("resize", slateFit);
+function drawButtons() {
+  const busy = sSending || !!sCur;
+  drawUndo.disabled = busy || !page.length || !!showing;
+  drawClear.disabled = busy || !page.length || !!showing;
+  drawSend.disabled = busy || !page.length || !!showing;
+  drawBack.hidden = !showing && !under;
+  drawBack.textContent = showing ? "Back to your page" : "Lift it off";
+  drawOnto.hidden = !showing;
+  if (!clearArmed) drawClear.textContent = "Clean page";
+}
+function slatePoint(e) {
+  const r = slateCv.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * SL.w, y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * SL.h;
+  const p = e.pointerType === "pen" && e.pressure > 0 ? Math.min(1, e.pressure) : 0.5;
+  return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(performance.now() - sT0), Math.round(p * 100) / 100];
+}
+slateCv.addEventListener("pointerdown", e => {
+  if (sPid !== null || sSending) return;
+  if (showing) { setDrawStatus("That one is finished. Press Back to your page to draw."); return; }
+  e.preventDefault();
+  try { slateCv.setPointerCapture(e.pointerId); } catch (_) {}
+  if (!page.length) sT0 = performance.now();
+  clearArmed = false;
+  sPid = e.pointerId;
+  sCur = { c: ink, w: nib, pts: [slatePoint(e)] };
+  slateFrame(); seg(sCur, 0);
+  setDrawStatus(""); drawButtons();
+});
+slateCv.addEventListener("pointermove", e => {
+  if (e.pointerId !== sPid || !sCur) return;
+  e.preventDefault();
+  const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+  slateFrame();
+  for (const ev of list && list.length ? list : [e]) {
+    const pt = slatePoint(ev), last = sCur.pts[sCur.pts.length - 1];
+    if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.8 && Math.abs(pt[3] - last[3]) < 0.1) continue;
+    sCur.pts.push(pt); seg(sCur, sCur.pts.length - 1);
+  }
+});
+function slateUp(e) {
+  if (e.pointerId !== sPid) return;
+  sPid = null;
+  if (sCur) { page.push(sCur); sCur = null; keepPage(); }
+  const n = page.reduce((a, st) => a + st.pts.length, 0);
+  setDrawStatus(n > 30000 ? "This page is nearly full. Keep it and start a fresh one." : "", n > 30000);
+  drawButtons();
+}
+slateCv.addEventListener("pointerup", slateUp);
+slateCv.addEventListener("pointercancel", slateUp);
+drawUndo.addEventListener("click", () => { if (!page.length || sCur) return; page.pop(); keepPage(); clearArmed = false; slateDraw(); drawButtons(); });
+drawClear.addEventListener("click", () => {
+  if (!page.length || sCur) return;
+  if (!clearArmed) { clearArmed = true; drawClear.textContent = "Press again"; setDrawStatus("That wipes this page. Press again if you mean it."); return; }
+  clearArmed = false; page = []; keepPage(); slateDraw(); setDrawStatus("A clean page."); drawButtons();
+});
+/* the page in progress is kept on this device after every stroke, so a reload or a failed send never loses it */
+function keepPage() { try { if (page.length) localStorage.setItem("reach.page", JSON.stringify(page)); else localStorage.removeItem("reach.page"); if (under) localStorage.setItem("reach.under", under.id); else localStorage.removeItem("reach.under"); } catch (_) {} }
+(function () {
+  try {
+    const raw = JSON.parse(localStorage.getItem("reach.page") || "null"), ok = [];
+    for (const st of Array.isArray(raw) ? raw : []) {
+      if (!st || typeof st.c !== "string" || !/^#[0-9a-f]{6}$/i.test(st.c) || !isFinite(+st.w) || !Array.isArray(st.pts)) continue;
+      const pts = st.pts.filter(q => Array.isArray(q) && q.length === 4 && q.every(v => typeof v === "number" && isFinite(v)));
+      if (pts.length) ok.push({ c: st.c, w: +st.w, pts: pts });
+    }
+    if (ok.length) { page = ok; const last = ok[ok.length - 1].pts; sT0 = performance.now() - last[last.length - 1][2] - 400; }
+  } catch (_) {}
+})();
+/* a drawing travels packed small (whole numbers, each point as its step from the one before) and, when it is long, in several parts:
+   one stored document may hold 256 KiB and a real pen drawing passes that quickly */
+const PART_POINTS = 13000, MAX_PARTS = 8;
+function packStroke(st, from, to) {
+  const d = []; let px = 0, py = 0, pt = 0;
+  for (let i = from; i < to; i++) {
+    const q = st.pts[i], x = Math.round(q[0] * 10), y = Math.round(q[1] * 10), t = Math.round(q[2]);
+    d.push(x - px, y - py, t - pt, Math.round(q[3] * 100)); px = x; py = y; pt = t;
+  }
+  return { c: st.c, w: st.w, d: d };
+}
+function packPage(list) {
+  const parts = [[]]; let size = 0;
+  for (const st of list) {
+    let i = 0;
+    while (i < st.pts.length) {
+      if (size >= PART_POINTS) { parts.push([]); size = 0; }
+      const n = Math.min(st.pts.length - i, PART_POINTS - size);
+      parts[parts.length - 1].push(packStroke(st, i ? i - 1 : 0, i + n));   // a stroke cut in two starts again on the point it stopped at
+      size += n; i += n;
+    }
+  }
+  return parts;
+}
+function unpack(s) {
+  if (!s || !Array.isArray(s.d)) return s && Array.isArray(s.pts) ? s.pts : [];
+  const out = []; let x = 0, y = 0, t = 0;
+  for (let i = 0; i + 4 <= s.d.length; i += 4) { x += +s.d[i]; y += +s.d[i + 1]; t += +s.d[i + 2]; out.push(x / 10, y / 10, t, +s.d[i + 3] / 100); }
+  return out;
+}
+drawSend.addEventListener("click", async () => {
+  if (!page.length || sSending || sCur) return;
+  sSending = true; drawButtons(); setDrawStatus("Sending it.");
+  const at = new Date().toISOString(), points = page.reduce((a, st) => a + st.pts.length, 0);
+  const parts = packPage(page);
+  try {
+    if (parts.length > MAX_PARTS) throw { code: "too_big" };
+    for (let k = 1; k < parts.length; k++) {
+      setDrawStatus("Sending it, part " + k + " of " + parts.length + ".");
+      await save("drawingParts/" + at + "~" + k, { of: at, k: k, strokes: parts[k] });
+    }
+    await save("drawings/" + at, { v: 2, at: at, from: "person", box: { w: SL.w, h: SL.h }, words: drawWords.value.trim().slice(0, 300), strokes: parts[0], parts: parts.length, points: points, seen: false, reply: "", onto: under ? under.id : "" });
+    page = []; under = null; keepPage(); drawWords.value = ""; slateDraw();
+    setDrawStatus("Sent, and kept safe.");
+    ring("A drawing is waiting on the page (" + at + ").").then(r => setDrawStatus("Sent, and kept safe." + bellWords(r)));
+  } catch (e) {
+    const code = e && e.code ? String(e.code) : "unknown";
+    setDrawStatus((code === "too_big" ? "There's more on this page than can be carried in one go. Undo a little, or send it as two pages."
+      : code === "no_db" ? "The store can't be reached from here."
+      : "It wasn't sent (" + code + ").") + " Your drawing is safe: it stays on this page, and on this device, until it is sent.", true);
+    save("diagnostics/drawing", { at: new Date().toISOString(), code: code, message: String(e && e.message || "").slice(0, 300), points: points, parts: parts.length }).catch(() => {});
+  }
+  sSending = false; drawButtons();
+});
+/* a kept drawing, drawn again in the order and rhythm it was made; long pauses are closed up and a long drawing is hurried a little */
+function readDrawing(d, more) {
+  const out = []; let clock = 0, lastT = null;
+  for (const s of (Array.isArray(d.strokes) ? d.strokes : []).concat(more || [])) {
+    if (!s) continue;
+    const raw = unpack(s);
+    const c = typeof s.c === "string" && /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : INKS[0][1];
+    const w = isFinite(+s.w) ? Math.max(0.4, Math.min(14, +s.w)) : 2.4;
+    const pts = [];
+    for (let i = 0; i + 4 <= raw.length; i += 4) {
+      const x = +raw[i], y = +raw[i + 1], t = +raw[i + 2], p = +raw[i + 3];
+      if (!isFinite(x) || !isFinite(y) || !isFinite(t)) continue;
+      const gap = lastT === null ? 0 : Math.max(0, t - lastT);
+      clock += pts.length ? Math.min(gap, 250) : Math.min(gap, 350);
+      lastT = t;
+      pts.push([Math.max(0, Math.min(SL.w, x)), Math.max(0, Math.min(SL.h, y)), clock, isFinite(p) ? Math.max(0, Math.min(1, p)) : 0.5]);
+    }
+    if (pts.length) out.push({ c: c, w: w, pts: pts });
+  }
+  const most = 24000;
+  if (clock > most) { const k = most / clock; for (const st of out) for (const p of st.pts) p[2] *= k; clock = most; }
+  return { strokes: out, total: clock };
+}
+const ID_OK = /^[0-9TZ:.\-]{10,40}$/;
+async function partsOf(d) {
+  let more = [];
+  if (+d.parts > 1) {
+    const db = await dbReady; if (!db) throw 0;
+    for (let k = 1; k < Math.min(+d.parts, MAX_PARTS); k++) {
+      const m = await db.doc("drawingParts/" + d.at + "~" + k).get();
+      if (m.exists && Array.isArray((m.data() || {}).strokes)) more = more.concat(m.data().strokes);
+    }
+  }
+  return more;
+}
+/* everything a drawing was drawn on top of, oldest first */
+async function baseOf(d, depth) {
+  if (typeof d.onto !== "string" || !ID_OK.test(d.onto) || depth > 5) return [];
+  const db = await dbReady; if (!db) throw 0;
+  const m = await db.doc("drawings/" + d.onto).get();
+  if (!m.exists) return [];
+  const b = m.data() || {};
+  const below = await baseOf(b, depth + 1);
+  return below.concat(readDrawing(b, await partsOf(b)).strokes);
+}
+async function watch(d, path) {
+  if (sCur || sSending) return;
+  let more = [], base = [];
+  if (+d.parts > 1 || d.onto) {
+    setDrawStatus("Unrolling it.");
+    try { more = await partsOf(d); base = await baseOf(d, 0); }
+    catch (_) { setDrawStatus("All of that one couldn't be fetched just now. Try again in a moment.", true); return; }
+    if (sCur || sSending) return;
+  }
+  const r = readDrawing(d, more);
+  if (!r.strokes.length) { setDrawStatus("That one has nothing in it that can be drawn."); return; }
+  const mine = showing = { strokes: r.strokes, total: r.total, T: 0, si: 0, pi: 0, base: base, id: typeof d.at === "string" ? d.at : "", his: d.from === "companion" };
+  shownWords.textContent = typeof d.words === "string" ? d.words : "";
+  shownWords.className = d.from === "companion" ? "theirs" : "quiet";
+  setDrawStatus(d.from === "companion" ? "Watch. This is how " + WHO + " drew it." : "This is how you drew it, " + when(d.at) + ".");
+  drawButtons();
+  try { slate.scrollIntoView({ block: "center", behavior: "auto" }); } catch (_) {}
+  if (d.from === "companion" && !d.seen && path) save(path, { seen: true, seenAt: new Date().toISOString() }, true).catch(() => {});
+  if (reduceMotion()) { mine.T = Infinity; slateDraw(); return; }
+  slateDraw();
+  const start = performance.now();
+  (function frame() {
+    if (showing !== mine) return;
+    mine.T = performance.now() - start;
+    slateFrame(); advance(mine, mine.T);
+    if (mine.T < mine.total) requestAnimationFrame(frame); else mine.T = Infinity;
+  })();
+}
+drawBack.addEventListener("click", () => {
+  if (showing) { showing = null; shownWords.textContent = ""; slateDraw(); setDrawStatus(under ? "Your page, with the other one still under it." : page.length ? "Your page, as you left it." : ""); }
+  else if (under) { under = null; keepPage(); slateDraw(); setDrawStatus("Lifted off. Only your own lines are left."); }
+  drawButtons();
+});
+drawOnto.addEventListener("click", () => {
+  if (!showing || !ID_OK.test(showing.id)) return;
+  under = { id: showing.id, strokes: (showing.base || []).concat(showing.strokes) };
+  const his = showing.his;
+  showing = null; shownWords.textContent = ""; keepPage(); slateDraw();
+  setDrawStatus(his ? WHOS + " drawing is under your pen now. Add to it and keep it." : "Your earlier page is under your pen. Add to it and keep it.");
+  drawButtons();
+});
+function renderDrawings(docs) {
+  fromMeDrawn.textContent = ""; fromYouDrawn.textContent = "";
+  let fresh = 0, theirN = 0, ownN = 0;
+  for (const doc of docs) {
+    const d = doc.data() || {}, his = d.from === "companion";
+    if (his ? theirN >= leaf.drawn : ownN >= leaf.drawn) continue;
+    if (his) theirN++; else ownN++;
+    if (his && !d.seen) fresh++;
+    const li = el("li");
+    li.append(el("span", "when", when(d.at) + (his && !d.seen ? "  ·  new" : "")));
+    if (typeof d.words === "string" && d.words) li.append(el("span", his ? "theirs" : "", d.words));
+    if (typeof d.onto === "string" && d.onto) li.append(el("span", "quiet", "Drawn on top of an earlier page."));
+    if (!his) li.append(typeof d.reply === "string" && d.reply ? el("span", "theirs", d.reply) : el("span", "quiet", d.seen ? "Seen." : "Waiting to be seen."));
+    const b = el("button", his && !d.seen ? "reply" : "small", his ? (d.seen ? "Watch it drawn again" : "Watch it drawn") : "See it again");
+    b.type = "button";
+    b.addEventListener("click", () => watch(d, "drawings/" + doc.id));
+    li.append(b);
+    (his ? fromMeDrawn : fromYouDrawn).append(li);
+  }
+  drawDot.hidden = fresh === 0;
+  document.getElementById("drawn-me-none").hidden = theirN > 0;
+  document.getElementById("drawn-you-none").hidden = ownN > 0;
+}
+/* inks and nibs */
+(function () {
+  const inks = document.getElementById("inks"), nibs = document.getElementById("nibs");
+  INKS.forEach((k, i) => {
+    const b = el("button", "ink"); b.type = "button"; b.style.background = k[1];
+    b.setAttribute("aria-label", k[0] + " ink"); b.setAttribute("aria-pressed", String(i === 0));
+    b.addEventListener("click", () => { ink = k[1]; for (const o of inks.children) o.setAttribute("aria-pressed", String(o === b)); });
+    inks.append(b);
+  });
+  NIBS.forEach((k, i) => {
+    const b = el("button", "small", k[0]); b.type = "button"; b.setAttribute("aria-pressed", String(i === 1));
+    b.addEventListener("click", () => { nib = k[1]; for (const o of nibs.children) o.setAttribute("aria-pressed", String(o === b)); });
+    nibs.append(b);
+  });
+})();
+/* three doors */
+function openTab(name) {
+  if (name === tabNow) return;
+  if (current || drag || sending || activeId !== null || sCur || sSending) return;
+  if (name === "draw") {
+    if (mapOn) mapBtn.click();
+    figureUi.hidden = true; panels.me.hidden = true; panels.you.hidden = true; panelDraw.hidden = false;
+    tabs.me.setAttribute("aria-selected", "false"); tabs.you.setAttribute("aria-selected", "false"); tabDraw.setAttribute("aria-selected", "true");
+    tabNow = "draw"; drawButtons(); slateFit();
+    return;
+  }
+  const wasDraw = tabNow === "draw";
+  tabNow = name;
+  if (wasDraw) { panelDraw.hidden = true; figureUi.hidden = false; tabDraw.setAttribute("aria-selected", "false"); }
+  if (name === side) {
+    for (const k in tabs) { tabs[k].setAttribute("aria-selected", String(k === name)); panels[k].hidden = k !== name; }
+    youTop.hidden = side !== "you"; fit();
+  } else showTab(name);
+}
+tabs.me.addEventListener("click", () => openTab("me"));
+tabs.you.addEventListener("click", () => openTab("you"));
+tabDraw.addEventListener("click", () => openTab("draw"));
+drawButtons();
+
+
+
+/* ---------- easier to read ---------- */
+const READ_SIZES = [100, 115, 130, 150, 175, 200];
+let readSize = 100, readClear = false, readPlain = false;
+try { const r = JSON.parse(localStorage.getItem("reach.read") || "null"); if (r) { if (READ_SIZES.includes(r.size)) readSize = r.size; readClear = !!r.clear; readPlain = !!r.plain; } } catch (_) {}
+function applyRead() {
+  const h = document.documentElement;
+  h.style.fontSize = readSize + "%";
+  h.classList.toggle("big", readSize >= 130); h.classList.toggle("clear", readClear); h.classList.toggle("plain", readPlain);
+  document.getElementById("read-size").textContent = "Text " + readSize + "%";
+  document.getElementById("read-smaller").disabled = readSize === READ_SIZES[0];
+  document.getElementById("read-larger").disabled = readSize === READ_SIZES[READ_SIZES.length - 1];
+  document.getElementById("read-clear").setAttribute("aria-pressed", String(readClear));
+  document.getElementById("read-plain").setAttribute("aria-pressed", String(readPlain));
+  try { localStorage.setItem("reach.read", JSON.stringify({ size: readSize, clear: readClear, plain: readPlain })); } catch (_) {}
+  try { fit(); slateFit(); } catch (_) {}
+}
+document.getElementById("read-smaller").addEventListener("click", () => { readSize = READ_SIZES[Math.max(0, READ_SIZES.indexOf(readSize) - 1)]; applyRead(); });
+document.getElementById("read-larger").addEventListener("click", () => { readSize = READ_SIZES[Math.min(READ_SIZES.length - 1, READ_SIZES.indexOf(readSize) + 1)]; applyRead(); });
+document.getElementById("read-clear").addEventListener("click", () => { readClear = !readClear; applyRead(); });
+document.getElementById("read-plain").addEventListener("click", () => { readPlain = !readPlain; applyRead(); });
+applyRead();
+
+/* ---------- leafing back ---------- */
+const leaf = { had: 4, from: 5, drawn: 6 };
+let listen = function () {};
+function olderBtn(kind, more) { const b = document.getElementById("older-" + kind); if (b) b.hidden = !more; }
+for (const kind of ["had", "from", "drawn"]) {
+  const b = document.getElementById("older-" + kind);
+  b.addEventListener("click", () => { leaf[kind] += kind === "had" ? 8 : 6; b.hidden = true; listen(kind); });
+}
+
+/* ---------- live lists ---------- */
+(async () => {
+  const timer = setTimeout(() => { hadNote.textContent = "What you've sent can't be reached just now. It is still kept."; if (!latest) fromStatus.textContent = "What has been left for you can't be reached just now."; }, 10000);
+  await figuresReady;
+  const db = await dbReady;
+  if (!db) { clearTimeout(timer); hadNote.textContent = "The store can't be reached from here."; fromStatus.textContent = "The store can't be reached from here."; return; }
+  /* each list starts short; "Older ones" asks for more of the same list, a page at a time */
+  const subs = {};
+  listen = function (kind) {
+    if (subs[kind]) { try { subs[kind](); } catch (_) {} }
+    if (kind === "had") subs.had = db.collection("touches").orderBy("at", "desc").limit(leaf.had).onSnapshot(snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      if (snap.empty) { if (!snap.metadata.fromCache) { hadNote.hidden = false; hadNote.textContent = "Nothing yet. The first one will show here."; } }
+      else hadNote.hidden = true;
+      renderHad(snap.docs); olderBtn("had", snap.docs.length >= leaf.had);
+    }, () => { clearTimeout(timer); hadNote.hidden = false; hadNote.textContent = "The line to what you've sent was lost. Close the page and open it again."; });
+    if (kind === "from") subs.from = db.collection("fromCompanion").orderBy("at", "desc").limit(leaf.from + 8).onSnapshot(snap => {
+      if (snap.empty && snap.metadata.fromCache) return;
+      renderFrom(snap.docs); olderBtn("from", snap.docs.length >= leaf.from + 8);
+    }, () => { fromStatus.textContent = "The line to what was left for you was lost. Close the page and open it again."; });
+    if (kind === "drawn") subs.drawn = db.collection("drawings").orderBy("at", "desc").limit(leaf.drawn * 3).onSnapshot(snap => {
+      if (snap.empty && snap.metadata.fromCache) return;
+      drawnNote.hidden = true; renderDrawings(snap.docs); olderBtn("drawn", snap.docs.length >= leaf.drawn * 3);
+    }, () => { drawnNote.hidden = false; drawnNote.textContent = "The line to the drawings was lost. Close the page and open it again."; });
+  };
+  listen("had"); listen("from"); listen("drawn");
+  try {
+    const uid = localStorage.getItem("reach.under");
+    if (uid && ID_OK.test(uid) && !under) { const m = await db.doc("drawings/" + uid).get(); if (m.exists) { const b = m.data() || {}; under = { id: uid, strokes: (await baseOf(b, 0)).concat(readDrawing(b, await partsOf(b)).strokes) }; slateDraw(); drawButtons(); } }
+  } catch (_) {}
+  for (const k in SIDES) {
+    try {
+      const S = SIDES[k];
+      const m = await db.doc(S.path).get();
+      const list = m.exists ? readRegions((m.data() || {}).regions) : [];
+      if (!list.length) continue;
+      if (k === side) { if (!mapIsHers) { regions = list; mapIsHers = true; draw(); } }
+      else if (!S.hers) { S.regions = list; S.hers = true; }
+    } catch (_) {}
+  }
+  if (!offset.dx && !offset.dy) {
+    try { const s = await db.doc("settings/calibration").get(); const c = s.exists ? s.data() : null; if (c && isFinite(c.dx) && isFinite(c.dy)) offset = { dx: +c.dx, dy: +c.dy }; } catch (_) {}
+  }
+})();
+
+
+
+
+
+
+/* ---------- the bell: sending also tells the companion, where the connection can ---------- */
+const bellBtn = document.getElementById("bell"), ringNow = document.getElementById("ring-now"), bellNote = document.getElementById("bell-note");
+let bellOn = true, lastRing = "";
+try { bellOn = localStorage.getItem("reach.bell") !== "off"; } catch (_) {}
+function bellFace() { bellBtn.setAttribute("aria-pressed", String(bellOn)); bellBtn.textContent = bellOn ? "The bell is on" : "The bell is off"; }
+bellFace();
+bellBtn.addEventListener("click", () => {
+  bellOn = !bellOn; try { localStorage.setItem("reach.bell", bellOn ? "on" : "off"); } catch (_) {}
+  bellFace(); ringNow.hidden = true;
+  bellNote.textContent = bellOn ? "With the bell on, sending a touch or a drawing also tells " + WHO + ", where the connection can." : "The bell is off. What you send is kept quietly until " + WHO + " next looks, or until you say so.";
+});
+async function ring(text) {
+  lastRing = text;
+  if (!bellOn) return "off";
+  try { return await Promise.race([CONNECTION.notify(text), wait(12000).then(() => "failed")]); } catch (_) { return "failed"; }
+}
+function bellWords(r) {
+  ringNow.hidden = r === "rung" || r === "off" || r === "none";
+  return r === "rung" ? " " + WHO.charAt(0).toUpperCase() + WHO.slice(1) + " has been told."
+    : r === "off" ? ""
+    : r === "consent_required" ? " The bell needs your yes once before it can ring. Press Ring again and allow it."
+    : r === "none" && CONNECTION.name === "this device only" ? " Not connected yet, so it stays on this device."
+    : r === "away" || r === "none" ? " Say in your chat that it's there."
+    : " The bell didn't ring (" + r + "). Press Ring again, or say in your chat that it's there.";
+}
+ringNow.addEventListener("click", async () => {
+  if (!lastRing) return;
+  ringNow.disabled = true; bellNote.textContent = "Ringing.";
+  const r = await ring(lastRing);
+  ringNow.disabled = false;
+  bellNote.textContent = bellWords(r).trim();
+  ringNow.hidden = r === "rung";
+});
+
+/* ---------- making it yours: a name, and your own two pictures ---------- */
+const setupNote = document.getElementById("setup-note"), whoName = document.getElementById("who-name");
+function dressWords() {
+  intro.textContent = side === "me"
+    ? "Finger or pen, wherever you want it. The page keeps where your hand went, how slowly, how firmly, and where it stayed."
+    : "When " + WHO + " has touched you back, it waits below. Press Feel it, and the touch moves over your picture at the pace it was made, with the phone humming under it where the phone can.";
+  mapHelp.textContent = (side === "me"
+    ? "This is how the page knows which part of " + WHO + " you're touching. "
+    : "This is how " + WHO + " knows where a hand is on you. Every name and border here is yours to decide. ")
+    + "Left and right are the figure's own, so its left hand is on the right of the picture. Tap an outline to pick it up, drag it to move it, drag a dot to reshape it. Where two overlap, the smaller one wins.";
+}
+function words() {
+  WHO = NAME || "your companion"; WHOS = NAME ? NAME + "'s" : "your companion's";
+  for (const n of document.querySelectorAll(".who")) n.textContent = WHO;
+  for (const n of document.querySelectorAll(".whos")) n.textContent = WHOS;
+  drawWords.placeholder = NAME ? "for " + NAME : "a few words";
+  whoName.value = NAME;
+  bellNote.textContent = "With the bell on, sending a touch or a drawing also tells " + WHO + ", where the connection can.";
+  dressWords();
+}
+whoName.addEventListener("change", () => {
+  NAME = whoName.value.trim().slice(0, 30);
+  try { localStorage.setItem("reach.name", NAME); } catch (_) {}
+  words();
+  setupNote.textContent = NAME ? "The page will say " + NAME + " from now on." : "The page will say your companion.";
+});
+
+const heights = { me: 170, you: 170 };
+function setFigure(k, pic) {
+  const fig = k === "me" ? FIGURE_ME : FIGURE_YOU, sx = pic.pxW / 900, sy = pic.pxH / 1200;
+  fig.id = pic.id; fig.src = pic.src; fig.pxW = pic.pxW; fig.pxH = pic.pxH; fig.heightCm = heights[k];
+  fig.crownY = pic.plain ? 55 : pic.pxH * 0.04; fig.soleY = pic.plain ? 1168 : pic.pxH * 0.97;
+  fig.regions = PLAIN_REGIONS.map(r => r[1] === "r" ? [r[0], "r", r[2] * sx, r[3] * sy, r[4] * sx, r[5] * sy] : [r[0], "p", r[2].map((v, i) => v * (i % 2 ? sy : sx))]);
+  const S = sideOf(fig);
+  S.builtIn = sortRegions(fig.regions.map(toRegion)); S.regions = copyRegions(S.builtIn);
+  SIDES[k] = S;
+  if (k === side) {
+    if (mapOn) mapBtn.click();
+    reset();
+    FIGURE = fig; ME = S.box; PX = S.px; CM_PER_UNIT = S.cm; NEAR = S.near;
+    BUILT_IN = S.builtIn; MAP_PATH = S.path; regions = S.regions; mapIsHers = false;
+    mode = "touch"; dress();
+  }
+}
+function setHeight(k, cm) {
+  heights[k] = cm;
+  const S = SIDES[k];
+  S.fig.heightCm = cm; S.cm = cm / ((S.fig.soleY - S.fig.crownY) / S.px); S.near = 3 / S.cm;
+  if (k === side) { CM_PER_UNIT = S.cm; NEAR = S.near; }
+}
+async function loadMap(k) {
+  try {
+    const db = await dbReady, S = SIDES[k];
+    const m = await db.doc(S.path).get();
+    const list = m.exists ? readRegions((m.data() || {}).regions) : [];
+    if (!list.length) return;
+    if (k === side) { regions = list; mapIsHers = true; draw(); } else { S.regions = list; S.hers = true; }
+  } catch (_) {}
+}
+/* the companion aims by these: which picture is showing on each side, how big it is, and how units turn into pixels */
+function tellFigures() {
+  const one = k => { const S = SIDES[k]; return { id: S.fig.id, pxW: S.fig.pxW, pxH: S.fig.pxH, box: [S.box.w, S.box.h], pxPerUnit: Math.round(S.px * 1000) / 1000, cmPerUnit: Math.round(S.cm * 100) / 100, map: "settings/regions-" + S.fig.id }; };
+  save("settings/figures", { at: new Date().toISOString(), companion: one("me"), person: one("you") }).catch(() => {});
+}
+function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+async function takePicture(k, file) {
+  if (current || sending || drag) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await loadImg(url);
+    const sc = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const c = cv.getContext("2d");
+    c.fillStyle = "#ecebea"; c.fillRect(0, 0, w, h); c.drawImage(im, 0, 0, w, h);
+    const pic = { id: "pic-" + (k === "me" ? "companion" : "person") + "-" + Date.now(), src: cv.toDataURL("image/jpeg", 0.86), pxW: w, pxH: h };
+    await localIO.set("pictures/" + k, pic);
+    setFigure(k, pic); tellFigures();
+    setupNote.textContent = "The picture is in. It stays on this device only. The rough map won't fit it yet: open Draw the map on that tab and move each place to where it belongs."
+      + (h < w ? " A tall, full-length picture works best." : "");
+  } catch (_) { setupNote.textContent = "That picture couldn't be read. Try a JPEG or PNG."; }
+  URL.revokeObjectURL(url);
+}
+for (const k of ["me", "you"]) {
+  const file = document.getElementById("pic-" + k), cm = document.getElementById("cm-" + k), plainBtn = document.getElementById("plain-" + k);
+  file.addEventListener("change", () => { if (file.files && file.files[0]) takePicture(k, file.files[0]); file.value = ""; });
+  cm.addEventListener("change", () => {
+    const v = Math.round(+cm.value);
+    if (!(v >= 30 && v <= 300)) { cm.value = heights[k]; return; }
+    setHeight(k, v); tellFigures();
+    try { localStorage.setItem("reach.heights", JSON.stringify(heights)); } catch (_) {}
+    setupNote.textContent = "Noted. Distances and pace on that picture are now measured against " + v + " cm.";
+  });
+  plainBtn.addEventListener("click", async () => {
+    if (current || sending || drag) return;
+    try { await localIO.del("pictures/" + k); } catch (_) {}
+    setFigure(k, { id: k === "me" ? "plain-companion" : "plain-person", src: PLAIN_SRC, pxW: 900, pxH: 1200, plain: true });
+    await loadMap(k); tellFigures();
+    setupNote.textContent = "Back to the plain figure.";
+  });
+}
+(async () => {
+  try { const h = JSON.parse(localStorage.getItem("reach.heights") || "null"); for (const k of ["me", "you"]) if (h && h[k] >= 30 && h[k] <= 300) heights[k] = Math.round(h[k]); } catch (_) {}
+  for (const k of ["me", "you"]) {
+    document.getElementById("cm-" + k).value = heights[k];
+    try {
+      const pic = await localIO.get("pictures/" + k);
+      if (pic && typeof pic.src === "string" && pic.pxW > 0 && pic.pxH > 0) setFigure(k, pic); else setHeight(k, heights[k]);
+    } catch (_) {}
+  }
+  figuresDone();
+  const db = await dbReady;
+  document.getElementById("where").textContent = CONNECTION.name === "this device only"
+    ? "Not connected yet: what you send is kept on this device only, so it can be tried but reaches nobody. Pictures always stay on this device."
+    : "Connected (" + CONNECTION.name + "). Pictures always stay on this device.";
+  if (db) tellFigures();
+})();
+words();
+
+</script>
+</body>
+</html>
