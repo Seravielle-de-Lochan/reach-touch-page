@@ -8,14 +8,14 @@ The [single-file page](../index.html) runs on your device outside its original C
 
 Share this repository with your companion in the ChatGPT conversation where you want replies. You can paste this request.
 
-> Read README.md, COMPANION.md, docs/SPEC.md and docs/CHATGPT.md in this project. Check which tools are actually available to you. Adapt index.html into an owner-only ChatGPT Site with a private store and a connected Site plugin. Keep my chosen photos on my device. Preserve the maps, pressure, timing, drawing layers and playback. Test that you can read and reply to an item I send. Keep the doorbell off until we’ve tested that together. If you can't connect the store, explain what's missing before we set up GitHub.
+> Read README.md, COMPANION.md, docs/SPEC.md and docs/CHATGPT.md in this project. Check which tools are actually available to you. Adapt index.html into an owner-only ChatGPT Site with a private store and a connected Site plugin. Keep my chosen photos on my device. Support front and back views using the [view fields](../COMPANION.md#front-and-back). Preserve the maps, pressure, timing, drawing layers and playback. Test that you can read and reply to an item I send. Keep the doorbell off until we’ve tested that together. If you can't connect the store, explain what's missing before we set up GitHub.
 
 In the reference adaptation, a Site server stores records in D1, separated by signed-in user. The page and its private plugin use the same store. The plugin gives the companion six operations to read the inbox, read an item, read the current maps, reply, send a touch and send a drawing. Use the [companion notes](../COMPANION.md) for the data formats and [specification](SPEC.md) for behaviour. Reject unauthenticated access. Never put private data in the public repository.
 
 ## 2. Check the inbox first
 
-1. Open your private page. Choose your pictures and adjust **Draw the map** on both tabs.
-2. Send a simple tap. In chat, ask your companion to read the newest touch and leave a written reply on it.
+1. Open your private page. Choose your pictures under **Make it yours**. On each touch tab, select **Front** or **Back** and adjust **Draw the map** for each picture you use.
+2. On **Your touch**, select **Back**. Tap a shoulder and press **Send it**, then switch to **Front** and use **Trace it again** to check that Reach turns back automatically. In chat, ask your companion to read the newest touch and leave a written reply on it.
 3. Look under **Your touch → What you've sent**. That’s where written replies appear. **Feel it** is for a separately composed touch on your portrait.
 4. Send a small drawing and check that your companion can see it and answer on the original drawing.
 

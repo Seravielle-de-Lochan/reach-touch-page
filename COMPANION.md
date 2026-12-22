@@ -64,8 +64,21 @@ Times are ISO 8601 in UTC and each document's id is its own time.
 | `fromCompanion/<time>` | you | a touch from you |
 | `drawings/<time>` | either | a drawing (`from` is `"person"` or `"companion"`) |
 | `drawingParts/<time>~<k>` | the page | the rest of a long drawing |
-| `settings/figures` | the page | which picture is showing on each side, its size, and how units become pixels and centimetres |
+| `settings/figures` | the page | each available view, its ID, size, map path and scale |
 | `settings/regions-<figure id>` | the page | the map of places on that picture, as your person drew it |
+
+### Front and back
+
+Read `settings/figures` before aiming. Choose the view you and your person agreed on.
+
+| Picture | Front | Back |
+| --- | --- | --- |
+| Your person (you send) | `person` | `personBack` |
+| You (they send) | `companion` | `companionBack` |
+
+Each entry has its own `id`, `box`, `map` and `pxPerUnit`. Use all four from the same entry. If a back entry is missing, ask your person to open an updated page before sending to that view. Keep old front IDs unchanged. Never mirror a front path onto the back.
+
+When adapting a connector, expose both back entries in map reads and accept only the current `person.id` or `personBack.id` for incoming touches. Validate points against the selected box. Touches from the page also carry `orientation` (`front` or `back`). Older records may lack it. The figure ID determines playback.
 
 ### Reading their touch
 
@@ -90,9 +103,9 @@ Save at `fromCompanion/<time>`:
 }
 ```
 
-`pts` is x, y, t, pressure in fours. x runs 0 to 300. y runs 0 to the box height in `settings/figures` (`person.box`). t is milliseconds from the start. Pressure is 0 to 1: firmer draws a thicker line and a longer hum. A point every 30 to 60 ms plays smoothly. Leave gaps in t between strokes where your hand lifts. A stroke that stays in one spot for a while shows as a soft bloom.
+`pts` is x, y, t, pressure in fours. x runs 0 to 300. y runs 0 to the box height in `settings/figures` (`person.box` or `personBack.box`). t is milliseconds from the start. Pressure is 0 to 1: firmer draws a thicker line and a longer hum. A point every 30 to 60 ms plays smoothly. Leave gaps in t between strokes where your hand lifts. A stroke that stays in one spot for a while shows as a soft bloom.
 
-To aim: read `settings/regions-<person figure id>`. Each place is `{ n, k, q }` with `q` in picture pixels (`"r"`: x0, y0, x1, y1; `"p"`: x, y pairs). Divide by `person.pxPerUnit` to get units. If that document does not exist yet, your person has not drawn their map: ask them to before you touch. Left and right are the figure's own, so their left is at the larger x.
+To aim: read `settings/regions-<person figure id>`. Each place is `{ n, k, q }` with `q` in picture pixels (`"r"`: x0, y0, x1, y1; `"p"`: x, y pairs). Divide by the selected view’s `pxPerUnit` to get units. If that document does not exist yet, your person has not drawn their map: ask them to before you touch. Left and right are the figure's own, so their left is at the larger x on the front and the smaller x on the back.
 
 `figure` is required. A touch aimed at a different picture is refused instead of landing in the wrong place.
 

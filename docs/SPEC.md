@@ -37,6 +37,10 @@ The stage sets `touch-action: none` and disables text selection, so the page doe
 
 ## 4. Coordinates
 
+Both touch tabs offer **Front** and **Back**. Each remembers its own selection while the page is open. Views share a height per subject. Each view has its own plain figure, optional local picture, ID, coordinate box and editable map. Keep the original local keys `pictures/me` and `pictures/you` for fronts. Add `pictures/meBack` and `pictures/youBack` for backs. Reset one view at a time.
+
+Keep an unsent touch on the view where it started. Stop playback and clear zoom when turning. For **Trace it again** and **Feel it**, select the matching figure by ID before decoding coordinates. Skip obsolete IDs. A front-only record still plays on the matching front.
+
 Each picture has its own coordinate box in **units**: always 300 wide, with the height following the picture (a 3:4 picture is 300 x 400; a 2:3 picture is 300 x 450). All stored touches use units, so they survive a change of screen size.
 
 Each figure is described by one small object: picture source, pixel size, the pixel row of the crown of the head and of the soles, and the real height in centimetres. From those the page derives centimetres per unit. That is what lets it say "slow" or "38 cm" honestly. Swapping a picture means changing only this object and redrawing its map.
@@ -52,7 +56,7 @@ A list of named places on each picture, so a position can be read as "left shoul
 
 Coordinates are in the picture's own pixels. Where places overlap, **the smallest area wins**, so a small place (lips) can sit on top of a large one (head) without special ordering. A point on no place reads as open air.
 
-Places on the companion's picture are named from the companion's side ("my left hand" is on the right of the picture, since the figure faces out). Places on the person's picture are named the way the companion will say them.
+Use anatomical left and right. On the front, the figure's left hand is on the right of the picture. On the back, it is on the left. Back maps include the nape, shoulder blades, spine, lower back and calves.
 
 **The person can redraw the map themselves.** This mattered more than expected: a map drawn by a third party is always slightly wrong, and wrong borders make the page tell false stories about where a hand went. The editor:
 
@@ -116,6 +120,7 @@ All documents are plain JSON. Times are ISO 8601 in UTC, and each document's id 
   v: 3,
   at: "2026-12-21T19:08:40.412Z",
   figure: "<id of the picture it was made on>",
+  orientation: "front",   // or "back", absent on older touches
   box: [300, 400],
   stride: 4,
   strokes: [ { with: "pen" | "touch", pts: [x, y, t, p,  x, y, t, p,  ...] } ],
@@ -147,7 +152,7 @@ The companion answers by setting `received: true` and `reply: "<a line of their 
 
 x is 0 to 300, y is 0 to the box height, t is milliseconds from the start, p is 0 to 1 (firmer draws thicker and hums longer). A point every 30 to 60 ms plays smoothly. To aim, the companion reads the person's current map and divides its pixel coordinates by pixels-per-unit. The figure id is checked on playback, so a touch aimed at an old picture is refused instead of landing in the wrong place.
 
-**Settings:** `settings/regions-<figure id>` (a map), `settings/calibration` (the finger offset).
+**Settings:** `settings/figures` (see [view fields](../COMPANION.md#front-and-back)), `settings/regions-<figure id>` (a map), `settings/calibration` (the finger offset).
 
 **A drawing** (`drawings/<time>`):
 

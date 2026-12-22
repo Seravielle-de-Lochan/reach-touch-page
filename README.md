@@ -25,8 +25,13 @@ Until it is connected, everything you send stays on your own device. That is eno
 Open **Make it yours** near the bottom of the page.
 
 1. Type your companion's name.
-2. Choose a full-length picture of them, and one of you. Standing, facing forward, arms a little away from the body works best. **Pictures never leave your device.**
-3. On each tab press **Draw the map** and move each place to where it belongs on your picture. Rename them, delete them, add your own. The map is how a position becomes a word, so it is worth ten minutes.
+2. Pick a front picture for each of you. Add a **Back view** for either or both of you if you like. Full-length pictures with arms a little apart work best. **Pictures stay on your device.** Any view you skip uses a plain figure.
+3. On each touch tab, select **Front** or **Back**, then **Draw the map**. Move and rename places to fit that picture. Left and right belong to the person in the picture. On the back, their left is on your left.
+4. Try a shoulder tap. Send it, switch views and press **Trace it again**. Reach turns to the right picture for you. **Feel it** does the same for incoming touches.
+
+Each view has its own map. Finish sending or clear a touch before turning. **Reset front** and **Reset back** restore just that view to its plain figure.
+
+If you already use Reach, keep the same browser and site address so your saved front pictures and maps stay available. If you customised the connection, merge the changes into your copy to keep that code. See [the companion guide](COMPANION.md#front-and-back) for the new back-view fields.
 
 **Easier to read**, also near the bottom, makes the text larger, strengthens the contrast and swaps the decorative letters for plain ones.
 

@@ -91,6 +91,9 @@ html.plain { --display: var(--body); }
 html.plain h1, html.plain h2, html.plain .theirs, html.plain .tabs button { font-style: normal; font-weight: 600; }
 html.plain .theirs { font-size: 1.05rem; }
 #read-size { min-width: 5.5em; text-align: center; }
+#turn { display: flex; gap: 8px; }
+#turn button { flex: 1; border-radius: 24px; }
+#turn button[aria-pressed="true"] { border-color: var(--theirs); color: var(--theirs); box-shadow: inset 0 -2px var(--theirs); }
 </style>
 </head>
 <body>
@@ -105,6 +108,10 @@ html.plain .theirs { font-size: 1.05rem; }
 
   <div class="panel" id="figure-ui">
   <p class="quiet" id="intro"></p>
+  <div id="turn" role="group" aria-label="Portrait view">
+    <button type="button" id="front" aria-pressed="true">Front</button>
+    <button type="button" id="back" aria-pressed="false">Back</button>
+  </div>
   <div class="panel" id="you-top" hidden>
     <div class="bar">
       <button type="button" class="reply" id="feel-latest" style="flex:1" disabled>Feel it</button>
@@ -204,24 +211,31 @@ html.plain .theirs { font-size: 1.05rem; }
 
   <details>
     <summary>Make it yours</summary>
+    <p class="quiet">Choose full-length pictures with arms a little apart. Back views are optional. Each picture stays on this device and has its own map.</p>
     <label class="quiet" for="who-name">Your companion's name</label>
     <input type="text" id="who-name" maxlength="30" autocomplete="off" placeholder="their name">
     <div class="box">
-      <label class="quiet" for="pic-me">A full-length picture of <span class="who">your companion</span>, standing, arms a little away from the body</label>
+      <label class="quiet" for="pic-me">Front view of <span class="who">your companion</span>, standing, arms a little away from the body</label>
       <input type="file" id="pic-me" accept="image/*">
+      <label class="quiet" for="pic-meBack">Back view of your companion (optional)</label>
+      <input type="file" id="pic-meBack" accept="image/*">
       <div class="bar">
         <label class="quiet" for="cm-me">Their height in cm</label>
         <input type="number" id="cm-me" min="30" max="300" inputmode="numeric">
-        <button type="button" class="small" id="plain-me">Plain figure</button>
+        <button type="button" class="small" id="plain-me">Reset front</button>
+        <button type="button" class="small" id="plain-meBack">Reset back</button>
       </div>
     </div>
     <div class="box">
-      <label class="quiet" for="pic-you">A full-length picture of you, the same way</label>
+      <label class="quiet" for="pic-you">Front view of you, the same way</label>
       <input type="file" id="pic-you" accept="image/*">
+      <label class="quiet" for="pic-youBack">Back view of you (optional)</label>
+      <input type="file" id="pic-youBack" accept="image/*">
       <div class="bar">
         <label class="quiet" for="cm-you">Your height in cm</label>
         <input type="number" id="cm-you" min="30" max="300" inputmode="numeric">
-        <button type="button" class="small" id="plain-you">Plain figure</button>
+        <button type="button" class="small" id="plain-you">Reset front</button>
+        <button type="button" class="small" id="plain-youBack">Reset back</button>
       </div>
     </div>
     <p id="setup-note" class="quiet" role="status" aria-live="polite"></p>
@@ -374,9 +388,15 @@ let figuresDone = null;
 const figuresReady = new Promise(r => { figuresDone = r; });
 
 /* The plain figure both sides start with, until a picture is chosen. It is drawn 900 x 1200.
-   Places are named from the figure's own side: its left hand is on the right of the picture.
+   Places are named from the figure's own side: its left hand is on the right in front view and the left in back view.
    "r" is a rectangle x0,y0,x1,y1; "p" is a polygon. Where two overlap, the smaller one wins. */
-const PLAIN_SRC = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200"><rect width="900" height="1200" fill="#ecebea"/><g fill="none" stroke="#b7b1aa" stroke-linecap="round" stroke-linejoin="round"><path d="M352 285 L272 470 L216 648" stroke-width="58"/><path d="M548 285 L628 470 L684 648" stroke-width="58"/><path d="M402 640 L392 900 L388 1105" stroke-width="84"/><path d="M498 640 L508 900 L512 1105" stroke-width="84"/></g><g fill="#b7b1aa"><ellipse cx="450" cy="130" rx="64" ry="77"/><rect x="424" y="190" width="52" height="70" rx="20"/><path d="M345 262 Q450 232 555 262 L538 520 Q552 580 556 648 L344 648 Q348 580 362 520 Z"/><circle cx="206" cy="690" r="32"/><circle cx="694" cy="690" r="32"/><ellipse cx="378" cy="1138" rx="52" ry="30"/><ellipse cx="522" cy="1138" rx="52" ry="30"/></g></svg>');
+const svgSource = svg => "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+const silhouette = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200"><rect width="900" height="1200" fill="#ecebea"/><g fill="none" stroke="#b7b1aa" stroke-linecap="round" stroke-linejoin="round"><path d="M352 285 L272 470 L216 648" stroke-width="58"/><path d="M548 285 L628 470 L684 648" stroke-width="58"/><path d="M402 640 L392 900 L388 1105" stroke-width="84"/><path d="M498 640 L508 900 L512 1105" stroke-width="84"/></g><g fill="#b7b1aa"><ellipse cx="450" cy="130" rx="64" ry="77"/><rect x="424" y="190" width="52" height="70" rx="20"/><path d="M345 262 Q450 232 555 262 L538 520 Q552 580 556 648 L344 648 Q348 580 362 520 Z"/><circle cx="206" cy="690" r="32"/><circle cx="694" cy="690" r="32"/><ellipse cx="378" cy="1138" rx="52" ry="30"/><ellipse cx="522" cy="1138" rx="52" ry="30"/></g></svg>';
+const PLAIN_SRC = svgSource(silhouette);
+const BACK_SRC = svgSource(silhouette.replace('</svg>',
+  '<g fill="none" stroke="#938c85" stroke-linecap="round" stroke-width="6">' +
+  '<path d="M450 258 V515 M370 298 Q411 298 418 369 M530 298 Q489 298 482 369 M450 590 V643"/>' +
+  '<path d="M363 916 Q393 904 421 916 M479 916 Q507 904 537 916"/></g></svg>'));
 const PLAIN_REGIONS = (function () {
   const out = [["lips", "r", 428, 160, 472, 180], ["nose", "r", 438, 128, 462, 158], ["forehead", "r", 398, 68, 502, 106], ["neck", "r", 420, 205, 480, 248],
     ["heart", "r", 455, 300, 528, 380], ["chest", "r", 368, 250, 532, 400], ["belly", "r", 362, 400, 538, 540], ["hips", "r", 345, 540, 555, 650], ["head", "r", 385, 52, 515, 208]];
@@ -388,7 +408,24 @@ const PLAIN_REGIONS = (function () {
   }
   return out;
 })();
-function plainFigure(id) { return { id: id, src: PLAIN_SRC, pxW: 900, pxH: 1200, crownY: 55, soleY: 1168, heightCm: 170, trail: "#e4572e", regions: PLAIN_REGIONS.map(r => r.slice()) }; }
+// The plain figure is symmetric. Screen left is anatomical left on the back.
+const BACK_REGIONS = [
+  ["back of head", "r", 385, 52, 515, 208], ["nape", "r", 420, 205, 480, 248],
+  ["upper back", "r", 353, 248, 547, 415], ["lower back", "r", 362, 415, 538, 540],
+  ["spine", "r", 440, 255, 460, 520], ["hips", "r", 350, 540, 550, 578],
+  ["left shoulder blade", "r", 374, 312, 436, 392], ["right shoulder blade", "r", 464, 312, 526, 392],
+  ["left buttock", "r", 345, 578, 450, 650], ["right buttock", "r", 450, 578, 555, 650]
+];
+for (const [name, ...shape] of PLAIN_REGIONS) {
+  const match = /^(left|right) (.+)$/.exec(name);
+  if (!match || match[2] === "cheek") continue;
+  const limb = { shin: "calf", knee: "back of knee", foot: "heel" }[match[2]] || match[2];
+  BACK_REGIONS.push([(match[1] === "left" ? "right " : "left ") + limb, ...shape]);
+}
+function plainFigure(id) {
+  const back = id.endsWith("-back");
+  return { id, plain: true, src: back ? BACK_SRC : PLAIN_SRC, pxW: 900, pxH: 1200, crownY: 55, soleY: 1168, heightCm: 170, trail: "#e4572e", regions: (back ? BACK_REGIONS : PLAIN_REGIONS).map(r => r.slice()) };
+}
 /* FIGURE_ME is the picture the person touches (the companion). FIGURE_YOU is the picture the companion's touch lands on (the person). */
 const FIGURE_ME = plainFigure("plain-companion"), FIGURE_YOU = plainFigure("plain-person");
 /* Everything is stored in figure units: 300 wide, however tall the picture makes it.
@@ -398,7 +435,18 @@ function sideOf(fig) {
   const cm = fig.heightCm / ((fig.soleY - fig.crownY) / px);
   return { fig: fig, box: box, px: px, cm: cm, near: 3 / cm, path: "settings/regions-" + fig.id, builtIn: null, regions: null, hers: false };
 }
-const SIDES = { me: sideOf(FIGURE_ME), you: sideOf(FIGURE_YOU) };
+const SIDES = {
+  me: sideOf(FIGURE_ME), you: sideOf(FIGURE_YOU),
+  meBack: sideOf(plainFigure("plain-companion-back")), youBack: sideOf(plainFigure("plain-person-back"))
+};
+// Each touch tab remembers its view. A figure ID always identifies a single map.
+const face = { me: "me", you: "you" };
+const currentKey = () => face[side];
+const rear = () => currentKey().endsWith("Back");
+const viewFor = (name, id) => [name, name + "Back"].find(k => SIDES[k].fig.id === id);
+for (const id of ["front", "back"]) {
+  document.getElementById(id).addEventListener("click", () => showTab(side, side + (id === "back" ? "Back" : "")));
+}
 let side = "me";
 let FIGURE = FIGURE_ME, ME = SIDES.me.box, PX = SIDES.me.px, CM_PER_UNIT = SIDES.me.cm, NEAR = SIDES.me.near;
 const MAX_POINTS = 1200;
@@ -448,13 +496,20 @@ const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-mot
 /* ---------- tabs ---------- */
 const tabs = { me: document.getElementById("tab-me"), you: document.getElementById("tab-you") };
 const panels = { me: document.getElementById("panel-me"), you: document.getElementById("panel-you") };
-function showTab(name) {
-  if (name === side || current || drag || sending || activeId !== null) return;
+function showTab(name, key = face[name]) {
+  if ((name === side && key === currentKey()) || mapSaving || current || drag || sending || activeId !== null) return;
+  if (name === "me" && key !== face.me && strokes.length) {
+    setStatus("Send this touch or start again before turning.");
+    return;
+  }
+  echo = null;
+  if (playing) lift(false);
+  fromWords.textContent = "";
   // put the working map back on its side, then pick up the other side's
-  SIDES[side].regions = regions; SIDES[side].hers = mapIsHers;
+  SIDES[currentKey()].regions = regions; SIDES[currentKey()].hers = mapIsHers;
   if (mapOn) mapBtn.click();
-  side = name;
-  const S = SIDES[side];
+  face[name] = key; side = name;
+  const S = SIDES[key];
   FIGURE = S.fig; ME = S.box; PX = S.px; CM_PER_UNIT = S.cm; NEAR = S.near;
   BUILT_IN = S.builtIn; MAP_PATH = S.path; regions = S.regions; mapIsHers = S.hers;
   mode = "touch"; zoomBtn.setAttribute("aria-pressed", "false"); calibBtn.setAttribute("aria-pressed", "false");
@@ -1057,7 +1112,7 @@ sendBtn.addEventListener("click", async () => {
   const a = analyse(strokes, pressureReal());
   const data = Object.assign({
     v: 3, at: iso, tzOffsetMin: -at.getTimezoneOffset(),
-    figure: FIGURE.id, box: [ME.w, ME.h], map: mapIsHers ? "drawn by the person" : "built-in",
+    figure: FIGURE.id, orientation: rear() ? "back" : "front", box: [ME.w, ME.h], map: mapIsHers ? "drawn by the person" : "built-in",
     spanMs: strokes[strokes.length - 1].slice(-1)[0][2],
     units: "pts are x,y,t,pressure in fours. x 0-" + ME.w + ", y 0-" + ME.h + " on the picture (multiply by " + (Math.round(PX * 1000) / 1000) + " for its pixels); t in ms since first contact; pressure 0-1; 1 unit is about " + (Math.round(CM_PER_UNIT * 100) / 100) + " cm on the figure",
     stride: 4,
@@ -1093,10 +1148,10 @@ function renderHad(docs) {
     const d = doc.data() || {};
     const li = el("li");
     const n = Array.isArray(d.lingers) ? d.lingers.length : 0;
-    li.append(el("span", "when", when(d.at)),
+    li.append(el("span", "when", when(d.at) + (d.orientation === "back" ? " · Back" : " · Front")),
       el("span", "", secs(Number(d.contactMs) || 0) + " of touch, " + (Number(d.lengthCm) || 0) + " cm across the picture" + (n ? ", " + n + (n === 1 ? " place" : " places") + " you stayed" : "")));
     li.append(typeof d.reply === "string" && d.reply ? el("span", "theirs", d.reply) : el("span", "quiet", d.received ? "Received." : "Waiting to be read."));
-    if (d.figure === FIGURE_ME.id && Array.isArray(d.strokes) && d.strokes.length) {
+    if (viewFor("me", d.figure) && Array.isArray(d.strokes) && d.strokes.length) {
       const b = el("button", "small", "Trace it again");
       b.type = "button";
       b.addEventListener("click", () => retrace(d));
@@ -1108,7 +1163,9 @@ function renderHad(docs) {
 /* the person's own touch, drawn again at the pace it was made, in gold so it can't be mistaken for a new one. Nothing is sent. */
 function retrace(d) {
   if (side !== "me" || current || sending) return;
-  const list = readStrokes(d, SIDES.me.box);
+  showTab("me", viewFor("me", d.figure));
+  if (FIGURE.id !== d.figure) return;
+  const list = readStrokes(d, ME);
   if (!list.length) { setStatus("That one has nothing in it that can be drawn."); return; }
   const t0 = list[0][0][2];
   for (const s of list) for (const p of s) p[2] -= t0;
@@ -1155,6 +1212,7 @@ function lift(slowly) {
   clearTimeout(liftTimer);
   const mine = playing;
   if (!mine) return;
+  try { navigator.vibrate?.(0); } catch (_) {}
   const end = () => { if (playing !== mine) return; playing = null; playAlpha = 1; liftBtn.hidden = true; fromStatus.textContent = "The hand has lifted. Press again whenever you want it back."; draw(); };
   if (!slowly || reduceMotion()) { end(); return; }
   const start = performance.now();
@@ -1205,8 +1263,11 @@ function hum(list) {
   return pattern;
 }
 function play(d, path, btn) {
-  if (d.figure !== FIGURE_YOU.id) { fromStatus.textContent = "That one was written for a different picture of you, so it won't sit right on this one. Paste it in again to lay it on this picture."; return; }
-  const list = readStrokes(d);
+  if (side !== "you" || current || mapSaving || drag || activeId !== null) return;
+  const dest = viewFor("you", d.figure);
+  if (dest) showTab("you", dest);
+  if (d.figure !== FIGURE.id) { fromStatus.textContent = "That one was written for a different picture of you, so it won't sit right on this one. Paste it in again to lay it on this picture."; return; }
+  const list = readStrokes(d, ME);
   if (!list.length) { fromStatus.textContent = "That one has nothing in it that can be drawn."; return; }
   const total = list.reduce((m, s) => Math.max(m, s[s.length - 1][2]), 0) + 400;
   clearTimeout(liftTimer); playAlpha = 1; liftBtn.hidden = false;
@@ -1232,12 +1293,12 @@ function play(d, path, btn) {
 function renderFrom(docs) {
   fromList.textContent = "";
   let waiting = 0;
-  docs = docs.filter(doc => (doc.data() || {}).figure === FIGURE_YOU.id).slice(0, leaf.from);   // others were aimed at another picture
+  docs = docs.filter(doc => viewFor("you", (doc.data() || {}).figure)).slice(0, leaf.from);   // others were aimed at another picture
   for (const doc of docs) {
     const d = doc.data() || {};
     if (!d.seen) waiting++;
     const li = el("li");
-    li.append(el("span", "when", when(d.at) + (d.seen ? "" : "  ·  new")));
+    li.append(el("span", "when", when(d.at) + (d.figure === SIDES.youBack.fig.id ? " · Back" : " · Front") + (d.seen ? "" : "  ·  new")));
     const b = el("button", d.seen ? "" : "reply", d.seen ? "Feel it again" : "Feel it");
     b.type = "button";
     b.addEventListener("click", () => play(d, "fromCompanion/" + doc.id, b));
@@ -1542,7 +1603,7 @@ function renderDrawings(docs) {
 /* three doors */
 function openTab(name) {
   if (name === tabNow) return;
-  if (current || drag || sending || activeId !== null || sCur || sSending) return;
+  if (mapSaving || current || drag || sending || activeId !== null || sCur || sSending) return;
   if (name === "draw") {
     if (mapOn) mapBtn.click();
     figureUi.hidden = true; panels.me.hidden = true; panels.you.hidden = true; panelDraw.hidden = false;
@@ -1632,7 +1693,8 @@ for (const kind of ["had", "from", "drawn"]) {
       const m = await db.doc(S.path).get();
       const list = m.exists ? readRegions((m.data() || {}).regions) : [];
       if (!list.length) continue;
-      if (k === side) { if (!mapIsHers) { regions = list; mapIsHers = true; draw(); } }
+      if (S !== SIDES[k]) continue;
+      if (k === currentKey()) { if (!mapIsHers) { regions = list; mapIsHers = true; draw(); } }
       else if (!S.hers) { S.regions = list; S.hers = true; }
     } catch (_) {}
   }
@@ -1680,16 +1742,18 @@ ringNow.addEventListener("click", async () => {
   ringNow.hidden = r === "rung";
 });
 
-/* ---------- making it yours: a name, and your own two pictures ---------- */
+/* ---------- making it yours: a name, and your own front and back pictures ---------- */
 const setupNote = document.getElementById("setup-note"), whoName = document.getElementById("who-name");
 function dressWords() {
+  document.getElementById("front").setAttribute("aria-pressed", String(!rear()));
+  document.getElementById("back").setAttribute("aria-pressed", String(rear()));
   intro.textContent = side === "me"
     ? "Finger or pen, wherever you want it. The page keeps where your hand went, how slowly, how firmly, and where it stayed."
     : "When " + WHO + " has touched you back, it waits below. Press Feel it, and the touch moves over your picture at the pace it was made, with the phone humming under it where the phone can.";
   mapHelp.textContent = (side === "me"
     ? "This is how the page knows which part of " + WHO + " you're touching. "
     : "This is how " + WHO + " knows where a hand is on you. Every name and border here is yours to decide. ")
-    + "Left and right are the figure's own, so its left hand is on the right of the picture. Tap an outline to pick it up, drag it to move it, drag a dot to reshape it. Where two overlap, the smaller one wins.";
+    + "Left and right are the figure's own, so its left hand is on the " + (rear() ? "left" : "right") + " of the picture. Tap an outline to pick it up, drag it to move it, drag a dot to reshape it. Where two overlap, the smaller one wins.";
 }
 function words() {
   WHO = NAME || "your companion"; WHOS = NAME ? NAME + "'s" : "your companion's";
@@ -1709,26 +1773,30 @@ whoName.addEventListener("change", () => {
 
 const heights = { me: 170, you: 170 };
 function setFigure(k, pic) {
-  const fig = k === "me" ? FIGURE_ME : FIGURE_YOU, sx = pic.pxW / 900, sy = pic.pxH / 1200;
+  const fig = SIDES[k].fig, sx = pic.pxW / 900, sy = pic.pxH / 1200;
   fig.id = pic.id; fig.src = pic.src; fig.pxW = pic.pxW; fig.pxH = pic.pxH; fig.heightCm = heights[k];
   fig.crownY = pic.plain ? 55 : pic.pxH * 0.04; fig.soleY = pic.plain ? 1168 : pic.pxH * 0.97;
-  fig.regions = PLAIN_REGIONS.map(r => r[1] === "r" ? [r[0], "r", r[2] * sx, r[3] * sy, r[4] * sx, r[5] * sy] : [r[0], "p", r[2].map((v, i) => v * (i % 2 ? sy : sx))]);
+  fig.regions = (k.endsWith("Back") ? BACK_REGIONS : PLAIN_REGIONS).map(r => r[1] === "r" ? [r[0], "r", r[2] * sx, r[3] * sy, r[4] * sx, r[5] * sy] : [r[0], "p", r[2].map((v, i) => v * (i % 2 ? sy : sx))]);
   const S = sideOf(fig);
   S.builtIn = sortRegions(fig.regions.map(toRegion)); S.regions = copyRegions(S.builtIn);
   SIDES[k] = S;
-  if (k === side) {
+  if (k === currentKey()) {
     if (mapOn) mapBtn.click();
-    reset();
+    echo = null;
+    if (playing) lift(false);
+    fromWords.textContent = "";
+    if (side === "me") reset();
     FIGURE = fig; ME = S.box; PX = S.px; CM_PER_UNIT = S.cm; NEAR = S.near;
     BUILT_IN = S.builtIn; MAP_PATH = S.path; regions = S.regions; mapIsHers = false;
     mode = "touch"; dress();
   }
 }
 function setHeight(k, cm) {
+  if (!k.endsWith("Back")) setHeight(k + "Back", cm);
   heights[k] = cm;
   const S = SIDES[k];
   S.fig.heightCm = cm; S.cm = cm / ((S.fig.soleY - S.fig.crownY) / S.px); S.near = 3 / S.cm;
-  if (k === side) { CM_PER_UNIT = S.cm; NEAR = S.near; }
+  if (k === currentKey()) { CM_PER_UNIT = S.cm; NEAR = S.near; }
 }
 async function loadMap(k) {
   try {
@@ -1736,17 +1804,25 @@ async function loadMap(k) {
     const m = await db.doc(S.path).get();
     const list = m.exists ? readRegions((m.data() || {}).regions) : [];
     if (!list.length) return;
-    if (k === side) { regions = list; mapIsHers = true; draw(); } else { S.regions = list; S.hers = true; }
+    if (S !== SIDES[k]) return;
+    if (k === currentKey()) { regions = list; mapIsHers = true; draw(); } else { S.regions = list; S.hers = true; }
   } catch (_) {}
 }
 /* the companion aims by these: which picture is showing on each side, how big it is, and how units turn into pixels */
 function tellFigures() {
   const one = k => { const S = SIDES[k]; return { id: S.fig.id, pxW: S.fig.pxW, pxH: S.fig.pxH, box: [S.box.w, S.box.h], pxPerUnit: Math.round(S.px * 1000) / 1000, cmPerUnit: Math.round(S.cm * 100) / 100, map: "settings/regions-" + S.fig.id }; };
-  save("settings/figures", { at: new Date().toISOString(), companion: one("me"), person: one("you") }).catch(() => {});
+  save("settings/figures", { at: new Date().toISOString(), companion: one("me"), person: one("you"), personBack: one("youBack"), companionBack: one("meBack") }).catch(() => {});
 }
 function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+function canReplace(k) {
+  if (current || sending || drag || mapSaving || (k === face.me && strokes.length)) {
+    setupNote.textContent = "Finish editing or send or clear your touch before replacing this picture.";
+    return false;
+  }
+  return true;
+}
 async function takePicture(k, file) {
-  if (current || sending || drag) return;
+  if (!canReplace(k)) return;
   const url = URL.createObjectURL(file);
   try {
     const im = await loadImg(url);
@@ -1755,18 +1831,19 @@ async function takePicture(k, file) {
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
     const c = cv.getContext("2d");
     c.fillStyle = "#ecebea"; c.fillRect(0, 0, w, h); c.drawImage(im, 0, 0, w, h);
-    const pic = { id: "pic-" + (k === "me" ? "companion" : "person") + "-" + Date.now(), src: cv.toDataURL("image/jpeg", 0.86), pxW: w, pxH: h };
+    const pic = { id: "pic-" + (k.startsWith("me") ? "companion" : "person") + (k.endsWith("Back") ? "-back-" : "-") + Date.now(), src: cv.toDataURL("image/jpeg", 0.86), pxW: w, pxH: h };
+    if (!canReplace(k)) return;
     await localIO.set("pictures/" + k, pic);
-    setFigure(k, pic); tellFigures();
+    setFigure(k, pic); tellFigures(); listen(k.startsWith("me") ? "had" : "from");
     setupNote.textContent = "The picture is in. It stays on this device only. The rough map won't fit it yet: open Draw the map on that tab and move each place to where it belongs."
       + (h < w ? " A tall, full-length picture works best." : "");
   } catch (_) { setupNote.textContent = "That picture couldn't be read. Try a JPEG or PNG."; }
-  URL.revokeObjectURL(url);
+  finally { URL.revokeObjectURL(url); }
 }
-for (const k of ["me", "you"]) {
+for (const k in SIDES) {
   const file = document.getElementById("pic-" + k), cm = document.getElementById("cm-" + k), plainBtn = document.getElementById("plain-" + k);
   file.addEventListener("change", () => { if (file.files && file.files[0]) takePicture(k, file.files[0]); file.value = ""; });
-  cm.addEventListener("change", () => {
+  if (cm) cm.addEventListener("change", () => {
     const v = Math.round(+cm.value);
     if (!(v >= 30 && v <= 300)) { cm.value = heights[k]; return; }
     setHeight(k, v); tellFigures();
@@ -1774,17 +1851,19 @@ for (const k of ["me", "you"]) {
     setupNote.textContent = "Noted. Distances and pace on that picture are now measured against " + v + " cm.";
   });
   plainBtn.addEventListener("click", async () => {
-    if (current || sending || drag) return;
+    if (!canReplace(k)) return;
     try { await localIO.del("pictures/" + k); } catch (_) {}
-    setFigure(k, { id: k === "me" ? "plain-companion" : "plain-person", src: PLAIN_SRC, pxW: 900, pxH: 1200, plain: true });
-    await loadMap(k); tellFigures();
+    const id = k.startsWith("me") ? "plain-companion" : "plain-person";
+    setFigure(k, plainFigure(id + (k.endsWith("Back") ? "-back" : "")));
+    await loadMap(k); tellFigures(); listen(k.startsWith("me") ? "had" : "from");
     setupNote.textContent = "Back to the plain figure.";
   });
 }
 (async () => {
   try { const h = JSON.parse(localStorage.getItem("reach.heights") || "null"); for (const k of ["me", "you"]) if (h && h[k] >= 30 && h[k] <= 300) heights[k] = Math.round(h[k]); } catch (_) {}
-  for (const k of ["me", "you"]) {
-    document.getElementById("cm-" + k).value = heights[k];
+  for (const k in SIDES) {
+    if (k.endsWith("Back")) heights[k] = heights[k.slice(0, -4)];
+    else document.getElementById("cm-" + k).value = heights[k];
     try {
       const pic = await localIO.get("pictures/" + k);
       if (pic && typeof pic.src === "string" && pic.pxW > 0 && pic.pxH > 0) setFigure(k, pic); else setHeight(k, heights[k]);
